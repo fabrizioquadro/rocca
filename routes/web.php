@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\ClinicaController;
+use App\Http\Controllers\AnaliseIaController;
 use App\Http\Controllers\ComboController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnfermagemController;
@@ -72,6 +73,10 @@ Route::post('/logout', [LoginController::class, 'logout'])
 
 // Área logada
 Route::middleware('auth')->group(function () {
+    Route::get('/analise-ia', [AnaliseIaController::class, 'index'])->middleware('perfil:administrador')->name('analise-ia.index');
+    Route::post('/analise-ia/configuracoes', [AnaliseIaController::class, 'salvarConfiguracoes'])->middleware('perfil:administrador')->name('analise-ia.configuracoes');
+    Route::post('/analise-ia/analisar', [AnaliseIaController::class, 'analisar'])->middleware(['perfil:administrador', 'throttle:5,1'])->name('analise-ia.analisar');
+
     // Áreas operacionais por perfil (páginas iniciais; conteúdo a definir)
     Route::get('/secretaria', [SecretariaController::class, 'index'])->middleware('perfil:administrador,secretaria')->name('secretaria.index');
 
