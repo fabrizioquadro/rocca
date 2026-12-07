@@ -144,7 +144,8 @@
                     <th style="width: 130px;">Pendente</th>
                     <th>Medicamento</th>
                     <th style="width: 115px;">Qtd. prescrita</th>
-                    <th>Código(s) de barras</th>
+                    <th style="min-width: 180px;">Código(s) de barras</th>
+                    <th style="min-width: 220px;">Lote / validação</th>
                     <th style="width: 220px;">Observação</th>
                   </tr>
                 </thead>
@@ -161,18 +162,19 @@
                           ?? collect();
                       @endphp
                       <tr class="table-info">
-                        <td colspan="5">
+                        <td colspan="6">
                           <i class="ri-gift-line me-1"></i><strong>{{ $item->nome }}</strong>
                           <span class="text-body-secondary">· Combo · {{ $item->quantidade_formatada }} unidade(s)</span>
                         </td>
                       </tr>
                       @foreach ($componentesPendentes as $componente)
                         @php $qtdComponente = $item->quantidadeDoComponente($componente); @endphp
-                        <tr>
+                        <tr data-validacao-codigo data-medicamentos-permitidos="{{ $componente->medicamento_id }}">
                           <td>
                             <input
                               type="checkbox"
                               class="form-check-input"
+                              data-pendente
                               id="pendente-{{ $semana->id }}-{{ $item->id }}-{{ $componente->id }}"
                               name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][componentes][{{ $componente->id }}][pendente]"
                               value="1"
@@ -188,8 +190,10 @@
                               name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][componentes][{{ $componente->id }}][codigo_barras]"
                               placeholder="Ler código de barras"
                               autocomplete="off"
+                              data-codigo-barras
                               value="{{ old("semanas.{$semana->id}.itens.{$item->id}.componentes.{$componente->id}.codigo_barras") }}" />
                           </td>
+                          <td data-info-lote><span class="badge bg-label-secondary">Aguardando código</span></td>
                           <td>
                             <input
                               type="text"
@@ -206,11 +210,15 @@
                     @php
                       $pendenteOld = old("semanas.{$semana->id}.itens.{$item->id}.pendente", $item->status === \App\Enums\StatusSemanaItem::Pendente);
                     @endphp
-                    <tr>
+                    <tr data-validacao-codigo
+                      data-medicamentos-permitidos="{{ $item->eh_miligrama ? $item->medicamento->idsDoMesmoProduto()->implode(',') : $item->medicamento_id }}"
+                      @if ($item->eh_procedimento) data-procedimento="1" @endif
+                      @if ($item->eh_miligrama) data-miligrama="1" @endif>
                       <td>
                         <input
                           type="checkbox"
                           class="form-check-input"
+                          data-pendente
                           id="pendente-{{ $semana->id }}-{{ $item->id }}"
                           name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][pendente]"
                           value="1"
@@ -233,6 +241,7 @@
                               name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][codigo_barras]"
                               placeholder="{{ $item->eh_miligrama ? '1º vasilhame' : 'Ler código de barras' }}"
                               autocomplete="off"
+                              data-codigo-barras
                               value="{{ old("semanas.{$semana->id}.itens.{$item->id}.codigo_barras") }}" />
                             @if ($item->eh_miligrama)
                               <input
@@ -249,6 +258,7 @@
                                 name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][codigo_barras_2]"
                                 placeholder="2º vasilhame (opcional)"
                                 autocomplete="off"
+                                data-codigo-barras
                                 value="{{ old("semanas.{$semana->id}.itens.{$item->id}.codigo_barras_2") }}" />
                               <input
                                 type="number"
@@ -260,6 +270,13 @@
                                 value="{{ old("semanas.{$semana->id}.itens.{$item->id}.quantidade_2") }}" />
                             @endif
                           </div>
+                        @endif
+                      </td>
+                      <td data-info-lote>
+                        @if ($item->eh_procedimento)
+                          <span class="badge bg-label-info">Procedimento — sem lote</span>
+                        @else
+                          <span class="badge bg-label-secondary">Aguardando código</span>
                         @endif
                       </td>
                       <td>
@@ -344,9 +361,113 @@
 
 @push('scripts')
   <script>
-    document.querySelectorAll('input[name*="[codigo_barras]"]').forEach((campo) => {
-      campo.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') event.preventDefault();
+    window.estoqueCodigoBarrasUrl = '{{ route('estoque.buscarCodigoBarras') }}';
+    window.estoqueVasilhameUrl = '{{ route('estoque.buscarVasilhame') }}';
+    window.aplicacaoClinicaId = '{{ $prescricao->clinica_id }}';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const linhas = document.querySelectorAll('[data-validacao-codigo]');
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      const mostrar = (linha, texto, cor = 'secondary') => {
+        const celula = linha.querySelector('[data-info-lote]');
+        if (!celula) return;
+        const badge = document.createElement('span');
+        badge.className = `badge bg-label-${cor}`;
+        badge.textContent = texto;
+        celula.replaceChildren(badge);
+      };
+
+      const dataVencimento = (valor) => {
+        const partes = String(valor || '').split('/');
+        return partes.length === 3 ? new Date(+partes[2], +partes[1] - 1, +partes[0]) : null;
+      };
+
+      const consultarCodigo = async (linha, campo, token) => {
+        const codigo = campo.value.trim();
+        if (!codigo) return { ok: false, mensagem: '' };
+
+        const miligrama = linha.dataset.miligrama === '1';
+        const url = new URL(miligrama ? window.estoqueVasilhameUrl : window.estoqueCodigoBarrasUrl, window.location.origin);
+        url.searchParams.set('codigo_barras', codigo);
+        url.searchParams.set('clinica_id', window.aplicacaoClinicaId);
+        if (miligrama) url.searchParams.set('medicamento_ids', linha.dataset.medicamentosPermitidos || '');
+
+        const resposta = await fetch(url, { headers: { Accept: 'application/json' } });
+        const dados = await resposta.json();
+        if (linha.dataset.token !== token) return { stale: true };
+        if (!dados.ok) return { ok: false, mensagem: dados.mensagem || 'Código não validado.' };
+
+        if (!miligrama) {
+          const permitidos = (linha.dataset.medicamentosPermitidos || '').split(',').filter(Boolean);
+          if (permitidos.length && !permitidos.includes(String(dados.medicamento_id))) {
+            return { ok: false, mensagem: `Código de ${dados.medicamento}; não corresponde ao medicamento desta linha.` };
+          }
+        }
+
+        const vencimento = dataVencimento(dados.vencimento);
+        if (vencimento && vencimento < hoje) return { ok: false, mensagem: `Lote ${dados.lote || '—'} vencido em ${dados.vencimento}.` };
+
+        return { ok: true, dados, miligrama };
+      };
+
+      const validarLinha = async (linha) => {
+        const pendente = linha.querySelector('[data-pendente]');
+        const campos = [...linha.querySelectorAll('[data-codigo-barras]')];
+        if (pendente?.checked) {
+          campos.forEach((campo) => campo.disabled = true);
+          mostrar(linha, 'Não aplicado');
+          return;
+        }
+        campos.forEach((campo) => campo.disabled = false);
+        if (linha.dataset.procedimento) {
+          mostrar(linha, 'Procedimento — sem lote', 'info');
+          return;
+        }
+
+        const preenchidos = campos.filter((campo) => campo.value.trim());
+        if (!preenchidos.length) {
+          mostrar(linha, 'Aguardando código');
+          return;
+        }
+
+        mostrar(linha, 'Consultando...');
+        const tokenAtual = String(Number(linha.dataset.token || 0) + 1);
+        linha.dataset.token = tokenAtual;
+        try {
+          const resultados = await Promise.all(preenchidos.map((campo) => consultarCodigo(linha, campo, tokenAtual)));
+          if (linha.dataset.token !== tokenAtual || resultados.some((resultado) => resultado.stale)) return;
+          const erro = resultados.find((resultado) => !resultado.ok);
+          if (erro) {
+            mostrar(linha, erro.mensagem, 'danger');
+            return;
+          }
+          const detalhes = resultados.map(({ dados, miligrama }) => miligrama
+            ? `Vasilhame aberto · lote ${dados.lote || '—'} · venc. ${dados.vencimento || '—'} · restam ${dados.mg_restantes_formatado || `${dados.mg_restantes || 0} mg`}`
+            : `Lote ${dados.lote || '—'} · venc. ${dados.vencimento || '—'} · saldo ${Number(dados.saldo || 0).toLocaleString('pt-BR')}`);
+          mostrar(linha, detalhes.join(' | '), 'success');
+        } catch (erro) {
+          if (linha.dataset.token === tokenAtual) mostrar(linha, 'Não foi possível validar o código de barras.', 'danger');
+        }
+      };
+
+      linhas.forEach((linha) => {
+        const pendente = linha.querySelector('[data-pendente]');
+        const campos = linha.querySelectorAll('[data-codigo-barras]');
+        if (linha.dataset.procedimento) return;
+        campos.forEach((campo) => {
+          campo.addEventListener('change', () => validarLinha(linha));
+          campo.addEventListener('keydown', (evento) => {
+            if (evento.key === 'Enter') {
+              evento.preventDefault();
+              validarLinha(linha);
+            }
+          });
+        });
+        pendente?.addEventListener('change', () => validarLinha(linha));
+        if (pendente?.checked) validarLinha(linha);
+        else if ([...campos].some((campo) => campo.value.trim())) validarLinha(linha);
       });
     });
   </script>
