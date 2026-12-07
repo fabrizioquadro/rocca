@@ -56,13 +56,19 @@
               <th style="width: 150px;">Forma de pagamento</th>
               <th style="width: 140px;">ID</th>
               <th style="width: 120px;" class="text-end">Valor</th>
+              <th style="width: 160px;" class="text-end">Valor emitido em NFs da prescrição</th>
               <th style="min-width: 150px;">Usuário</th>
               <th style="min-width: 160px;">Observação</th>
             </tr>
           </thead>
           <tbody>
             @foreach ($pagamentos as $pagamento)
-              @php $prescricao = $pagamento->financeiro?->prescricao; @endphp
+              @php
+                $prescricao = $pagamento->financeiro?->prescricao;
+                $valorNotasFiscais = (float) ($prescricao?->notasFiscais
+                  ->where('status', 'faturada')
+                  ->sum(fn ($nota) => (float) $nota->valor_total) ?? 0);
+              @endphp
 
               <tr>
                 <td class="fw-semibold">{{ $pagamento->data_formatada ?? '—' }}</td>
@@ -86,6 +92,7 @@
                 <td>{{ $pagamento->forma_descricao }}</td>
                 <td class="small text-body-secondary">{{ $pagamento->identificador_label }}</td>
                 <td class="text-end fw-semibold">{{ $pagamento->valor_formatado }}</td>
+                <td class="text-end">R$ {{ number_format($valorNotasFiscais, 2, ',', '.') }}</td>
                 <td>{{ $pagamento->user?->nome ?? '—' }}</td>
                 <td class="small text-body-secondary">{{ $pagamento->observacao ?? '—' }}</td>
               </tr>
@@ -95,6 +102,7 @@
             <tr>
               <th colspan="10" class="text-end">Total recebido</th>
               <th class="text-end">R$ {{ number_format($totalRecebido, 2, ',', '.') }}</th>
+              <th></th>
               <th colspan="2"></th>
             </tr>
           </tfoot>

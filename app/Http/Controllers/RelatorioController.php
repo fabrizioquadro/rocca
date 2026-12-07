@@ -478,6 +478,7 @@ class RelatorioController extends Controller
                 'user',
                 'financeiro.clinica',
                 'financeiro.prescricao.paciente',
+                'financeiro.prescricao.notasFiscais',
                 // Classificação da coluna Procedimento (Consulta x Tratamento)
                 'financeiro.prescricao.semanas:id,prescricao_id',
                 'financeiro.prescricao.semanas.itens:id,prescricao_semana_id,medicamento_id',
