@@ -27,6 +27,7 @@ class FinanceiroController extends Controller
      */
     public function update(Request $request, Prescricao $prescricao)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $financeiro = $prescricao->financeiro;
 
         if (! $financeiro) {

@@ -527,6 +527,7 @@ class RelatorioController extends Controller
 
         $prescricoes = Prescricao::query()
             ->with(['paciente', 'clinica', 'financeiro.pagamentos'])
+            ->whereNull('cancelada_em')
             ->whereBetween('created_at', [$inicio, $fim])
             ->when($clinicaId, fn ($query) => $query->where('clinica_id', $clinicaId))
             ->when($medico !== '', fn ($query) => $query->where('medico_nome', $medico))

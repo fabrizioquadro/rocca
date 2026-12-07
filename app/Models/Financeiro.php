@@ -156,7 +156,9 @@ class Financeiro extends Model
      */
     public function getValorAbertoAttribute(): float
     {
-        return (float) $this->valor_total - $this->valor_pago;
+        return round((float) $this->parcelas
+            ->filter(fn (FinanceiroParcela $parcela) => in_array($parcela->status, [\App\Enums\StatusParcela::Aberta, \App\Enums\StatusParcela::Parcial], true))
+            ->sum(fn (FinanceiroParcela $parcela) => $parcela->valor_em_aberto), 2);
     }
 
     /**

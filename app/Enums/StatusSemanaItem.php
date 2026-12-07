@@ -7,6 +7,7 @@ enum StatusSemanaItem: string
     case Aberto = 'aberto';
     case Aplicado = 'aplicado';
     case Pendente = 'pendente';
+    case Cancelado = 'cancelado';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum StatusSemanaItem: string
             self::Aberto => 'Aberto',
             self::Aplicado => 'Aplicado',
             self::Pendente => 'Pendente',
+            self::Cancelado => 'Cancelado',
         };
     }
 
@@ -23,6 +25,7 @@ enum StatusSemanaItem: string
             self::Aberto => 'bg-label-primary',
             self::Aplicado => 'bg-label-success',
             self::Pendente => 'bg-label-warning',
+            self::Cancelado => 'bg-label-secondary',
         };
     }
 

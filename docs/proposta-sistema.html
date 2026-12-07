@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Proposta — Sistema de Gestão Clínica</title>
+<style>
+  :root{
+    --wine:#4B0F16;
+    --wine-soft:#6B1A22;
+    --gold:#B99552;
+    --gold-soft:#D9C49A;
+    --cream:#FBF8F2;
+    --cream-2:#F5EFE4;
+    --line:#E6DCCB;
+    --ink:#2A2724;
+    --muted:#6E6A63;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    color:var(--ink);
+    font-size:10.4pt;
+    line-height:1.55;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  @page{ size:A4; margin:0; }
+
+  .page{
+    width:210mm; height:297mm;
+    position:relative;
+    overflow:hidden;
+    page-break-after:always;
+    break-after:page;
+    background:#fff;
+  }
+  .page:last-child{ page-break-after:auto; break-after:auto; }
+
+  h1,h2,h3,h4{ font-family:Georgia,"Times New Roman",serif; font-weight:normal; margin:0; }
+  p{ margin:0 0 3.4mm; }
+  ul{ margin:0; padding:0; list-style:none; }
+
+  /* ---------- CAPA ---------- */
+  .cover{
+    background:var(--cream);
+    padding:0;
+  }
+  .cover .frame{
+    position:absolute; inset:11mm;
+    border:0.5pt solid var(--gold-soft);
+  }
+  .cover .inner{
+    position:absolute; inset:11mm;
+    padding:50mm 18mm 0;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .cover .ornament{
+    display:flex; justify-content:center; margin-bottom:14mm;
+  }
+  .cover .ornament span{
+    width:2.8mm; height:2.8mm; background:var(--gold);
+    transform:rotate(45deg);
+  }
+  .cover .kicker{
+    font-size:8.6pt; letter-spacing:4.2pt; text-transform:uppercase;
+    color:var(--gold); text-align:center; margin-bottom:6mm;
+  }
+  .cover h1{
+    font-size:33pt; line-height:1.12; color:var(--wine);
+    text-align:center; margin-bottom:6mm;
+  }
+  .cover .sub{
+    font-size:12.2pt; color:var(--muted); text-align:center;
+    max-width:120mm; line-height:1.5;
+  }
+  .cover .pillars{
+    margin-top:16mm;
+    font-size:7.6pt; letter-spacing:3.4pt; text-transform:uppercase;
+    color:var(--wine-soft); text-align:center;
+  }
+  .cover .pitch{
+    margin-top:20mm; max-width:116mm; text-align:center;
+    font-size:10pt; color:#55504A; line-height:1.65;
+  }
+  .cover .meta{
+    position:absolute; left:0; right:0; bottom:28mm; text-align:center;
+    font-size:9.6pt; color:var(--muted); margin:0;
+  }
+  .cover .meta strong{ color:var(--wine); font-weight:600; }
+
+  /* ---------- PÁGINAS INTERNAS ---------- */
+  .sheet{ padding:24mm 18mm 20mm; }
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between;
+    border-bottom:0.6pt solid var(--line);
+    padding-bottom:4mm; margin-bottom:11mm;
+  }
+  .topbar .brand{
+    font-size:8.2pt; letter-spacing:3.4pt; text-transform:uppercase;
+    color:var(--wine); font-weight:600;
+  }
+  .topbar .num{ font-size:8.4pt; color:var(--muted); letter-spacing:1pt; }
+
+  .section-tag{
+    font-size:8.2pt; letter-spacing:3.2pt; text-transform:uppercase;
+    color:var(--gold); margin-bottom:3.5mm;
+  }
+  h2{
+    font-size:21pt; color:var(--wine); line-height:1.2;
+    margin-bottom:7mm;
+  }
+  .lead{ font-size:11pt; color:#4C4741; line-height:1.62; }
+  .lead strong{ color:var(--wine); font-weight:600; }
+
+  .quote{
+    margin:8mm 0 0;
+    padding:6mm 7mm;
+    background:var(--cream-2);
+    border-left:2pt solid var(--gold);
+    font-family:Georgia,serif; font-size:11pt; color:var(--wine);
+    line-height:1.55;
+  }
+
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; column-gap:9mm; row-gap:5.6mm; }
+
+  .item{ padding-left:6.2mm; position:relative; }
+  .item::before{
+    content:""; position:absolute; left:0; top:1.7mm;
+    width:2.2mm; height:2.2mm; background:var(--gold);
+  }
+  .item h4{ font-size:11pt; color:var(--wine); margin-bottom:1mm; }
+  .item p{ font-size:9.5pt; color:var(--muted); margin:0; line-height:1.45; }
+
+  /* cards de módulo */
+  .module{
+    border:0.6pt solid var(--line);
+    border-radius:2mm;
+    padding:6.5mm 7mm 5.5mm;
+    margin-bottom:6mm;
+    background:#fff;
+    page-break-inside:avoid;
+  }
+  .module .head{ display:flex; align-items:center; margin-bottom:3.4mm; }
+  .module .badge{
+    width:9mm; height:9mm; border-radius:50%;
+    background:var(--wine); color:var(--gold-soft);
+    font-family:Georgia,serif; font-size:11pt;
+    display:flex; align-items:center; justify-content:center;
+    margin-right:4.5mm; flex:0 0 auto;
+  }
+  .module h3{ font-size:13.4pt; color:var(--wine); }
+  .module .sub{ font-size:8.8pt; color:var(--muted); margin-left:auto; letter-spacing:.6pt; }
+  .module ul li{
+    position:relative; padding-left:5.6mm; font-size:9.7pt;
+    color:#3B3733; line-height:1.5; margin-bottom:1.6mm;
+  }
+  .module ul li:last-child{ margin-bottom:0; }
+  .module ul li::before{
+    content:"—"; position:absolute; left:0; color:var(--gold);
+  }
+
+  /* fluxo */
+  .flow{ display:flex; gap:2.6mm; margin:2mm 0 8mm; }
+  .step{
+    flex:1; border-top:1.6pt solid var(--gold);
+    padding-top:3.4mm;
+  }
+  .step .n{
+    font-size:7.6pt; letter-spacing:1.6pt; color:var(--gold);
+    text-transform:uppercase; margin-bottom:1.4mm;
+  }
+  .step h4{ font-size:10.6pt; color:var(--wine); margin-bottom:1.4mm; }
+  .step p{ font-size:8.7pt; color:var(--muted); line-height:1.42; margin:0; }
+
+  /* investimento */
+  .invest{
+    background:var(--wine); color:#fff; border-radius:2mm;
+    padding:7mm 9mm 6mm; position:relative; overflow:hidden;
+  }
+  .invest .tag{
+    font-size:8pt; letter-spacing:3pt; text-transform:uppercase;
+    color:var(--gold-soft); margin-bottom:3mm;
+  }
+  .invest .flex{ display:flex; align-items:flex-end; justify-content:space-between; gap:8mm; }
+  .invest .value{ font-family:Georgia,serif; font-size:32pt; line-height:1; white-space:nowrap; }
+  .invest .value small{ font-size:10.5pt; font-family:"Segoe UI",Arial,sans-serif; color:#EADFD9; }
+  .invest .desc{ max-width:78mm; font-size:9.4pt; color:#EADFD9; line-height:1.5; }
+  .invest .rule{ border-top:0.5pt solid rgba(217,196,154,.45); margin:4mm 0 3mm; }
+  .invest .included{ display:grid; grid-template-columns:1fr 1fr; gap:1.8mm 8mm; }
+  .invest .included div{
+    font-size:9.2pt; color:#F3E9E4; padding-left:5mm; position:relative;
+  }
+  .invest .included div::before{
+    content:"✓"; position:absolute; left:0; color:var(--gold-soft);
+  }
+
+  .note{
+    font-size:8.8pt; color:var(--muted); margin-top:3mm; line-height:1.5;
+  }
+
+  .closing{
+    margin-top:4mm; border-top:0.6pt solid var(--line); padding-top:4mm;
+    display:flex; justify-content:space-between; align-items:flex-end;
+  }
+  .closing .sign{ font-family:Georgia,serif; font-size:11pt; color:var(--wine); }
+  .closing .sign small{
+    display:block; font-family:"Segoe UI",Arial,sans-serif;
+    font-size:8.6pt; color:var(--muted); letter-spacing:1pt; margin-top:1mm;
+  }
+  .closing .date{ font-size:9pt; color:var(--muted); text-align:right; }
+
+  .footer{
+    position:absolute; left:18mm; right:18mm; bottom:12mm;
+    border-top:0.5pt solid var(--line); padding-top:3mm;
+    display:flex; justify-content:space-between;
+    font-size:7.8pt; color:#96918A; letter-spacing:.6pt;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ CAPA ============ -->
+<section class="page cover">
+  <div class="frame"></div>
+  <div class="inner">
+    <div class="ornament"><span></span></div>
+    <div class="kicker">Proposta Comercial</div>
+    <h1>Sistema de Gestão<br />Clínica</h1>
+    <div class="sub">
+      Prescrições, estoque de medicamentos, enfermagem, financeiro e
+      relatórios em uma única plataforma.
+    </div>
+    <div class="pillars">Prescrições · Estoque · Enfermagem · Financeiro</div>
+    <div class="pitch">
+      Uma plataforma criada para a rotina de clínicas que aplicam medicamentos:
+      prescrição, pagamento, aplicação e controle de estoque conectados do
+      primeiro dia do tratamento ao último.
+    </div>
+    <div class="meta">
+      Proposta apresentada em<br />
+      <strong>30 de novembro de 2026</strong>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SOBRE ============ -->
+<section class="page">
+  <div class="sheet">
+    <div class="topbar">
+      <div class="brand">Sistema de Gestão Clínica</div>
+      <div class="num">02</div>
+    </div>
+
+    <div class="section-tag">Sobre o sistema</div>
+    <h2>Uma única plataforma para toda a<br />operação da clínica</h2>
+
+    <p class="lead">
+      O sistema foi desenvolvido sob medida para a rotina de clínicas que aplicam medicamentos.
+      Ele acompanha o paciente desde a <strong>prescrição do tratamento</strong> até a
+      <strong>aplicação pela enfermagem</strong>, passando pelo <strong>controle de estoque</strong>
+      de cada medicamento e pelo <strong>financeiro</strong> — sem planilhas paralelas,
+      sem retrabalho e sem perda de informação entre as equipes.
+    </p>
+    <p class="lead">
+      Por ser uma aplicação web, é acessado pelo navegador, em qualquer computador da
+      clínica, com login individual e permissões específicas para cada função:
+      administração, secretaria e enfermagem. Atende também a operação com
+      <strong>múltiplas clínicas</strong>, com estoque, agenda e resultados separados
+      por unidade.
+    </p>
+
+    <div class="quote">
+      “Tudo o que acontece com o paciente e com o medicamento fica registrado no
+      mesmo lugar: quem prescreveu, quem pagou, quem aplicou, qual lote foi usado
+      e quanto restou no frasco.”
+    </div>
+
+    <div style="margin-top:11mm" class="section-tag">O que está incluído</div>
+    <div class="grid-2" style="margin-top:4mm">
+      <div class="item">
+        <h4>Prescrições e pacientes</h4>
+        <p>Tratamento completo, dividido em semanas de aplicação, com valores, anexos e histórico.</p>
+      </div>
+      <div class="item">
+        <h4>Estoque com rastreabilidade</h4>
+        <p>Entradas, lotes, validade, código de barras, etiquetas, saldos e transferências entre clínicas.</p>
+      </div>
+      <div class="item">
+        <h4>Enfermagem e aplicações</h4>
+        <p>Fila de atendimento, registro da aplicação e baixa automática do medicamento utilizado.</p>
+      </div>
+      <div class="item">
+        <h4>Financeiro</h4>
+        <p>Parcelas, recebimentos, pagamentos parciais, descontos, adicionais e contas a receber.</p>
+      </div>
+      <div class="item">
+        <h4>Dashboard e relatórios</h4>
+        <p>Indicadores em tempo real e dez relatórios operacionais exportáveis em PDF e Excel.</p>
+      </div>
+      <div class="item">
+        <h4>Integrações</h4>
+        <p>Feegow (pacientes, médicos, agendas e prontuário) e Omie (faturamento e emissão de NFS-e).</p>
+      </div>
+      <div class="item">
+        <h4>Identidade visual</h4>
+        <p>Telas aplicadas nas cores escolhidas pela clínica e com o logo da marca em todo o sistema.</p>
+      </div>
+      <div class="item">
+        <h4>Controle de acesso e auditoria</h4>
+        <p>Perfis de administrador, secretaria e enfermagem, além do registro das principais ações.</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Sistema de Gestão Clínica</span>
+      <span>Proposta Comercial</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MÓDULOS 1 ============ -->
+<section class="page">
+  <div class="sheet">
+    <div class="topbar">
+      <div class="brand">Sistema de Gestão Clínica</div>
+      <div class="num">03</div>
+    </div>
+
+    <div class="section-tag">Módulos</div>
+    <h2>Prescrições, estoque e enfermagem</h2>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">1</div>
+        <h3>Prescrições e pacientes</h3>
+        <span class="sub">CICLO COMPLETO DO TRATAMENTO</span>
+      </div>
+      <ul>
+        <li>Cadastro da prescrição com médico, tipo de atendimento, data de chegada e valores.</li>
+        <li>Divisão automática do tratamento em semanas de aplicação, com liberação controlada.</li>
+        <li>Medicamentos avulsos e combos, com quantidade, unidade e valor por item.</li>
+        <li>Anexos de exames e receitas, enviados também ao prontuário na Feegow.</li>
+        <li>Linha do tempo de observações com autor e data/hora de cada registro.</li>
+        <li>Documento em PDF em duas versões: conferência interna (com valores) e via do paciente.</li>
+      </ul>
+    </div>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">2</div>
+        <h3>Estoque e rastreabilidade</h3>
+        <span class="sub">LOTE, VALIDADE E CÓDIGO DE BARRAS</span>
+      </div>
+      <ul>
+        <li>Entradas de compra com nota fiscal, fornecedor, lote, validade e custo.</li>
+        <li>Geração de código de barras e impressão de etiquetas no formato da bobina.</li>
+        <li>Saldo por clínica, medicamento, lote e vencimento — com valor financeiro do estoque.</li>
+        <li>Baixas por perda, avaria, quebra ou vencimento, com motivo e responsável.</li>
+        <li>Transferências de medicamentos entre clínicas, com rastreio de origem e destino.</li>
+        <li>Controle de vasilhames abertos (medicamentos em mg) e do saldo restante em cada frasco.</li>
+      </ul>
+    </div>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">3</div>
+        <h3>Enfermagem e aplicações</h3>
+        <span class="sub">DA FILA AO REGISTRO</span>
+      </div>
+      <ul>
+        <li>Fila de atendimento por clínica, com as semanas agendadas para o dia.</li>
+        <li>Início e encerramento do atendimento, com alertas de atraso e de pendências.</li>
+        <li>Registro da aplicação com código de barras, lote e validade.</li>
+        <li>Abertura de vasilhame durante a aplicação e baixa automática do estoque.</li>
+        <li>Histórico de quem aplicou, quando, o que foi aplicado e o que ficou pendente.</li>
+        <li>Envio da aplicação como agendamento na Feegow.</li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      <span>Sistema de Gestão Clínica</span>
+      <span>Proposta Comercial</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MÓDULOS 2 ============ -->
+<section class="page">
+  <div class="sheet">
+    <div class="topbar">
+      <div class="brand">Sistema de Gestão Clínica</div>
+      <div class="num">04</div>
+    </div>
+
+    <div class="section-tag">Módulos</div>
+    <h2>Financeiro, relatórios e integrações</h2>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">4</div>
+        <h3>Financeiro</h3>
+        <span class="sub">DO FATURAMENTO AO RECEBIMENTO</span>
+      </div>
+      <ul>
+        <li>Parcelas geradas a partir da prescrição, com vencimentos e status automáticos.</li>
+        <li>Recebimentos em dinheiro, cartão de crédito, cartão de débito, Pix e link de pagamento.</li>
+        <li>Pagamentos parciais, alocados automaticamente da primeira à última parcela.</li>
+        <li>Descontos, adicionais e observações com registro de quem alterou e quando.</li>
+        <li>Liberação da enfermagem vinculada ao pagamento, com autorização da administração quando necessário.</li>
+        <li>Contas a receber por paciente e vencimento; recebimentos por forma de pagamento e por usuário.</li>
+      </ul>
+    </div>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">5</div>
+        <h3>Dashboard e relatórios</h3>
+        <span class="sub">DECISÃO COM DADOS DO DIA</span>
+      </div>
+      <ul>
+        <li>Painel com faturamento, recebimentos, saldo do período e comparativo com o período anterior.</li>
+        <li>Prescrições, atendimentos, agenda dos próximos sete dias e medicamentos mais aplicados.</li>
+        <li>Dez relatórios operacionais: aplicações, aplicações por medicamento, vasilhames abertos, baixas de abertos, movimentações, posição de estoque, itens pendentes, contas a receber, recebimentos e prescrições.</li>
+        <li>Exportação de todos os relatórios em PDF e Excel.</li>
+        <li>Resultados separados por clínica e por profissional.</li>
+      </ul>
+    </div>
+
+    <div class="module">
+      <div class="head">
+        <div class="badge">6</div>
+        <h3>Acessos e integrações</h3>
+        <span class="sub">FEEGOW · OMIE · PERFIS</span>
+      </div>
+      <ul>
+        <li>Perfis de administrador, secretaria e enfermagem, com permissões por área.</li>
+        <li>Login individual, troca de senha e recuperação de senha por e-mail.</li>
+        <li>Feegow: sincronização de pacientes, médicos e agendas, e envio de anexos ao prontuário.</li>
+        <li>Omie: cadastro do paciente como tomador e emissão de nota fiscal de serviço (NFS-e).</li>
+        <li>Logs das principais ações para conferência e auditoria interna.</li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      <span>Sistema de Gestão Clínica</span>
+      <span>Proposta Comercial</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FLUXO + INVESTIMENTO ============ -->
+<section class="page">
+  <div class="sheet">
+    <div class="topbar">
+      <div class="brand">Sistema de Gestão Clínica</div>
+      <div class="num">05</div>
+    </div>
+
+    <div class="section-tag">Como funciona na rotina</div>
+    <h2>Um fluxo contínuo, do primeiro<br />contato ao resultado</h2>
+
+    <div class="flow">
+      <div class="step">
+        <div class="n">Etapa 01</div>
+        <h4>Secretaria</h4>
+        <p>Localiza o paciente, cria a prescrição e organiza as semanas de aplicação.</p>
+      </div>
+      <div class="step">
+        <div class="n">Etapa 02</div>
+        <h4>Financeiro</h4>
+        <p>As parcelas são geradas e os recebimentos registrados na hora.</p>
+      </div>
+      <div class="step">
+        <div class="n">Etapa 03</div>
+        <h4>Enfermagem</h4>
+        <p>A semana entra na fila de atendimento e o histórico fica à mão.</p>
+      </div>
+      <div class="step">
+        <div class="n">Etapa 04</div>
+        <h4>Aplicação</h4>
+        <p>A leitura do código de barras registra o lote e dá baixa no estoque.</p>
+      </div>
+      <div class="step">
+        <div class="n">Etapa 05</div>
+        <h4>Gestão</h4>
+        <p>Dashboard e relatórios mostram o resultado por clínica e profissional.</p>
+      </div>
+    </div>
+
+    <div class="section-tag" style="margin-top:2mm">O que muda no dia a dia</div>
+    <div class="grid-2" style="margin:3mm 0 6mm">
+      <div class="item">
+        <h4>Menos retrabalho</h4>
+        <p>A mesma informação serve à secretaria, à enfermagem e ao financeiro.</p>
+      </div>
+      <div class="item">
+        <h4>Menos perdas de estoque</h4>
+        <p>Lotes, validades e frascos abertos sob controle, com saldo em mg visível.</p>
+      </div>
+      <div class="item">
+        <h4>Rastreabilidade</h4>
+        <p>Cada aplicação ligada ao lote, ao profissional e ao pagamento correspondente.</p>
+      </div>
+      <div class="item">
+        <h4>Decisão com dados</h4>
+        <p>Faturamento, recebimentos e produtividade sem planilhas manuais.</p>
+      </div>
+    </div>
+
+    <div class="invest">
+      <div class="tag">Investimento</div>
+      <div class="flex">
+        <div class="value">R$ 1.000,00<small> / mês</small></div>
+        <div class="desc">
+          Plano único de assinatura, com acesso completo a todos os módulos
+          descritos nesta proposta — sem cobrança por usuário.
+        </div>
+      </div>
+      <div class="rule"></div>
+      <div class="included">
+        <div>Todos os módulos desta proposta</div>
+        <div>Aparência com as cores e o logo da clínica</div>
+        <div>Treinamento para utilização do sistema</div>
+        <div>Manutenção diária, 7 dias por semana</div>
+        <div>Atualizações e melhorias contínuas</div>
+        <div>Usuários de administração, secretaria e enfermagem</div>
+      </div>
+    </div>
+
+    <div class="note">
+      Valores em reais. A implantação e as condições de hospedagem são definidas
+      conforme a necessidade da clínica. Proposta válida por 30 dias.
+    </div>
+
+    <div class="closing">
+      <div class="sign">
+        Sistema de Gestão Clínica
+        <small>PROPOSTA COMERCIAL</small>
+      </div>
+      <div class="date">30 de novembro de 2026</div>
+    </div>
+
+    <div class="footer">
+      <span>Sistema de Gestão Clínica</span>
+      <span>Proposta Comercial</span>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
+
+
+

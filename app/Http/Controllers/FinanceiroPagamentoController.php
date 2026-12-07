@@ -26,6 +26,7 @@ class FinanceiroPagamentoController extends Controller
      */
     public function store(Request $request, Prescricao $prescricao)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $financeiro = $prescricao->financeiro;
 
         if (! $financeiro) {
@@ -75,6 +76,7 @@ class FinanceiroPagamentoController extends Controller
      */
     public function update(Request $request, Prescricao $prescricao, FinanceiroPagamento $pagamento)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         abort_if($pagamento->financeiro?->prescricao_id !== $prescricao->id, 404);
 
         $dados = $request->validate([
@@ -155,6 +157,7 @@ class FinanceiroPagamentoController extends Controller
      */
     public function destroy(Request $request, Prescricao $prescricao, FinanceiroPagamento $pagamento)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         abort_if($pagamento->financeiro?->prescricao_id !== $prescricao->id, 404);
 
         PrescricaoLog::registrar($prescricao, TipoLogPrescricao::PagamentoRemovido, 'Pagamento removido: '

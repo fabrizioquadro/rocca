@@ -430,7 +430,7 @@
     </tr>
   </template>
 
-  {{-- Gerador de semanas: gera N semanas (data + intervalo) repetindo os itens escolhidos --}}
+  {{-- Gerador de semanas: gera N aplicações e cria as semanas intermediárias --}}
   <div class="modal fade" id="modal-gerador" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
@@ -444,17 +444,17 @@
 
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label" for="gerador-data-inicio">Data da 1ª semana *</label>
+              <label class="form-label" for="gerador-data-inicio">Data da 1ª aplicação *</label>
               <input type="date" id="gerador-data-inicio" class="form-control" />
             </div>
 
             <div class="col-md-4">
-              <label class="form-label" for="gerador-numero">Número de semanas *</label>
+              <label class="form-label" for="gerador-numero">Número de aplicações *</label>
               <input type="number" min="1" step="1" id="gerador-numero" class="form-control" placeholder="Ex.: 4" />
             </div>
 
             <div class="col-md-4">
-              <label class="form-label" for="gerador-intervalo">Intervalo entre semanas (dias) *</label>
+              <label class="form-label" for="gerador-intervalo">Intervalo entre aplicações (dias) *</label>
               <input type="number" min="1" step="1" id="gerador-intervalo" class="form-control" placeholder="Ex.: 7" />
             </div>
           </div>

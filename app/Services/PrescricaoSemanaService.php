@@ -233,6 +233,7 @@ class PrescricaoSemanaService
      */
     public function enviarParaFilaDeAtendimento(PrescricaoSemana $semana, ?string $email, ?string $senha, bool $remanejar = false): void
     {
+        $this->garantirPrescricaoAtiva($semana->prescricao);
         $parcial = $semana->status === StatusSemana::AplicacaoParcial;
 
         if (! $parcial && $semana->status !== StatusSemana::Agendada) {
@@ -343,6 +344,7 @@ class PrescricaoSemanaService
      */
     public function iniciarAtendimento(PrescricaoSemana $semana): PrescricaoSemanaAtendimento
     {
+        $this->garantirPrescricaoAtiva($semana->prescricao);
         if (! in_array($semana->status, [StatusSemana::FilaAplicacao, StatusSemana::AplicacaoParcial], true)) {
             throw ValidationException::withMessages([
                 'semana' => 'Só uma semana na fila de aplicação ou com aplicação parcial pode iniciar o atendimento.',
@@ -390,7 +392,11 @@ class PrescricaoSemanaService
      *
      * @param  array{observacao?: string|null, itens?: array<int, array<string, mixed>>}  $dados
      */
-    public function finalizarAtendimento(PrescricaoSemanaAtendimento $atendimento, array $dados): void
+    public function finalizarAtendimento(
+        PrescricaoSemanaAtendimento $atendimento,
+        array $dados,
+        bool $registrarNaFeegow = true
+    ): void
     {
         if (! $atendimento->em_andamento) {
             throw ValidationException::withMessages([
@@ -409,6 +415,8 @@ class PrescricaoSemanaService
         $semana = $atendimento->semana()
             ->with(['itens.medicamento', 'itens.combo.itens.medicamento', 'prescricao'])
             ->first();
+
+        $this->garantirPrescricaoAtiva($semana->prescricao);
 
         $clinicaId = (int) $semana->prescricao->clinica_id;
         $informados = $dados['itens'] ?? [];
@@ -484,7 +492,9 @@ class PrescricaoSemanaService
         // Registra a aplicação como agendamento na Feegow. A integração nunca
         // interrompe a aplicação: grava na fila, tenta enviar na hora e o que
         // falhar fica pendente para o comando `feegow:fila` reenviar.
-        app(FeegowAplicacaoService::class)->registrar($atendimento);
+        if ($registrarNaFeegow) {
+            app(FeegowAplicacaoService::class)->registrar($atendimento);
+        }
     }
 
     /**
@@ -1184,6 +1194,7 @@ class PrescricaoSemanaService
      */
     public function devolverParaAgendada(PrescricaoSemana $semana): void
     {
+        $this->garantirPrescricaoAtiva($semana->prescricao);
         if (! $semana->pode_voltar_para_agendada) {
             throw ValidationException::withMessages([
                 'semana' => 'Só uma semana na fila de aplicação ou em atendimento, sem item aplicado, pode voltar para agendada.',
@@ -1224,6 +1235,15 @@ class PrescricaoSemanaService
             ]],
             $semana->id
         );
+    }
+
+    private function garantirPrescricaoAtiva(?Prescricao $prescricao): void
+    {
+        if ($prescricao?->esta_cancelada) {
+            throw ValidationException::withMessages([
+                'prescricao' => 'Esta prescrição foi cancelada e não pode mais ser alterada.',
+            ]);
+        }
     }
 
     /**

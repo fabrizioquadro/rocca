@@ -229,6 +229,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/prescricoes/{prescricao}/prescricao/pdf', [PrescricaoController::class, 'imprimirPrescricaoPdf'])->name('prescricoes.imprimir.prescricao.pdf');
 
     Route::delete('/prescricoes/{prescricao}', [PrescricaoController::class, 'destroy'])->middleware('perfil:administrador')->name('prescricoes.destroy');
+    Route::post('/prescricoes/{prescricao}/cancelar', [PrescricaoController::class, 'cancelar'])->middleware('perfil:administrador')->name('prescricoes.cancelar');
 
     // Aba Fiscal: integração do paciente (tomador) com a Omie.
     // Duas chamadas para a tela mostrar cada etapa da integração.
@@ -261,6 +262,11 @@ Route::middleware('auth')->group(function () {
 
     // Atendimento da enfermagem (início do atendimento da semana)
     Route::post('/prescricoes/{prescricao}/semanas/{semana}/iniciar-atendimento', [PrescricaoSemanaController::class, 'iniciarAtendimento'])->name('prescricoes.semanas.atendimento.iniciar');
+
+    // Atendimento conjunto de várias semanas da mesma prescrição
+    Route::post('/prescricoes/{prescricao}/enfermagem/iniciar-semanas', [PrescricaoSemanaController::class, 'iniciarAtendimentoGrupo'])->name('prescricoes.enfermagem.iniciar-grupo');
+    Route::get('/prescricoes/{prescricao}/enfermagem/aplicar-semanas', [PrescricaoSemanaController::class, 'formAplicacaoGrupo'])->name('prescricoes.enfermagem.aplicar-grupo');
+    Route::post('/prescricoes/{prescricao}/enfermagem/aplicar-semanas', [PrescricaoSemanaController::class, 'aplicarGrupo'])->name('prescricoes.enfermagem.aplicar-grupo.salvar');
 
     // Registro da aplicação (código de barras, lote, vencimento e observações)
     Route::get('/prescricoes/{prescricao}/semanas/{semana}/aplicar', [PrescricaoSemanaController::class, 'formAplicacao'])->name('prescricoes.semanas.aplicar.form');

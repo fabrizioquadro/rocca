@@ -31,6 +31,7 @@ class PrescricaoFiscalController extends Controller
      */
     public function emitirNota(Request $request, Prescricao $prescricao): JsonResponse
     {
+        if ($prescricao->esta_cancelada) return $this->falha('Esta prescrição foi cancelada e não pode mais ser alterada.');
         $dados = $request->validate([
             'n_cod_servico' => ['required', 'integer', 'min:1'],
             'quantidade' => ['required', 'numeric', 'min:0.01'],
@@ -95,6 +96,7 @@ class PrescricaoFiscalController extends Controller
      */
     public function buscarPacienteFeegow(Prescricao $prescricao): JsonResponse
     {
+        if ($prescricao->esta_cancelada) return $this->falha('Esta prescrição foi cancelada e não pode mais ser alterada.');
         $paciente = $prescricao->paciente;
 
         if (! $paciente) {
@@ -125,6 +127,7 @@ class PrescricaoFiscalController extends Controller
      * Passo 2: cria/atualiza o cliente na Omie e vincula ao paciente.
      */
     public function registrarPacienteOmie(Prescricao $prescricao): JsonResponse    {
+        if ($prescricao->esta_cancelada) return $this->falha('Esta prescrição foi cancelada e não pode mais ser alterada.');
         $paciente = $prescricao->paciente;
 
         if (! $paciente) {

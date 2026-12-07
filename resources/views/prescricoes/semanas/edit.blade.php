@@ -52,6 +52,7 @@
                 value="1"
                 id="sem_aplicacao"
                 name="sem_aplicacao"
+                @disabled($edicaoParcial)
                 @checked(old('sem_aplicacao', $semana->sem_aplicacao)) />
               <label class="form-check-label" for="sem_aplicacao">
                 Semana sem aplicação
@@ -73,10 +74,43 @@
 
         <hr class="my-4" />
 
+        @if ($edicaoParcial)
+          <div class="alert alert-info" role="status">
+            Nesta semana, somente medicamentos ainda pendentes e sem aplicação registrada podem ser alterados.
+            Os itens abaixo estão protegidos para preservar o histórico das aplicações.
+          </div>
+
+          @if ($itensProtegidos->isNotEmpty())
+            <h6 class="fw-semibold">Itens protegidos</h6>
+            <div class="table-responsive mb-4">
+              <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light">
+                  <tr><th>Medicamento / Combo</th><th>Status</th><th>Quantidade</th></tr>
+                </thead>
+                <tbody>
+                  @foreach ($itensProtegidos as $itemProtegido)
+                    <tr>
+                      <td>{{ $itemProtegido->nome }}</td>
+                      <td>{{ $itemProtegido->status->label() }}</td>
+                      <td>{{ $itemProtegido->quantidade_formatada }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          @endif
+        @endif
+
         <div id="area-itens" class="{{ old('sem_aplicacao', $semana->sem_aplicacao) ? 'd-none' : '' }}">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="fw-semibold mb-0">Medicamentos / Combos</h6>
-            <span class="text-muted small">O valor vem do cadastro do medicamento/combo e pode ser alterado.</span>
+            <span class="text-muted small">
+              @if ($edicaoParcial)
+                Somente itens pendentes podem ser alterados. Itens removidos desta lista serão retirados da semana.
+              @else
+                O valor vem do cadastro do medicamento/combo e pode ser alterado.
+              @endif
+            </span>
           </div>
 
           <div class="table-responsive">

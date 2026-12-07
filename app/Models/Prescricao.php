@@ -35,6 +35,9 @@ class Prescricao extends Model
         'agendamento',
         'observacoes',
         'user_id',
+        'cancelada_em',
+        'cancelada_por_user_id',
+        'motivo_cancelamento',
     ];
 
     /**
@@ -44,6 +47,7 @@ class Prescricao extends Model
      */
     protected $casts = [
         'tipo_atendimento' => TipoAtendimento::class,
+        'cancelada_em' => 'datetime',
     ];
 
     /**
@@ -68,6 +72,16 @@ class Prescricao extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function canceladaPor()
+    {
+        return $this->belongsTo(User::class, 'cancelada_por_user_id');
+    }
+
+    public function getEstaCanceladaAttribute(): bool
+    {
+        return $this->cancelada_em !== null;
     }
 
     /**
@@ -340,7 +354,7 @@ class Prescricao extends Model
      */
     public function estaAberta(): bool
     {
-        return $this->semanas_com_aplicacao > 0
+        return ! $this->esta_cancelada && $this->semanas_com_aplicacao > 0
             && $this->semanas_concluidas < $this->semanas_com_aplicacao;
     }
 
@@ -389,6 +403,7 @@ class Prescricao extends Model
     public function getSituacaoAttribute(): string
     {
         return match ($this->situacaoChave()) {
+            'cancelada' => 'Cancelada',
             'sem_aplicacao' => 'Sem aplicação',
             'fila' => StatusSemana::FilaAplicacao->label(),
             'atendimento' => StatusSemana::Atendimento->label(),
@@ -405,6 +420,7 @@ class Prescricao extends Model
     public function getSituacaoCorAttribute(): string
     {
         return match ($this->situacaoChave()) {
+            'cancelada' => 'bg-label-secondary',
             'sem_aplicacao' => 'bg-label-secondary',
             'fila' => StatusSemana::FilaAplicacao->corBadge(),
             'atendimento' => StatusSemana::Atendimento->corBadge(),
@@ -421,6 +437,7 @@ class Prescricao extends Model
     public function getSituacaoOrdemAttribute(): int
     {
         return match ($this->situacaoChave()) {
+            'cancelada' => 8,
             'sem_aplicacao' => 1,
             'fila' => 3,
             'atendimento' => 4,
@@ -436,6 +453,10 @@ class Prescricao extends Model
      */
     private function situacaoChave(): string
     {
+        if ($this->esta_cancelada) {
+            return 'cancelada';
+        }
+
         if ($this->semanas_com_aplicacao === 0) {
             return 'sem_aplicacao';
         }

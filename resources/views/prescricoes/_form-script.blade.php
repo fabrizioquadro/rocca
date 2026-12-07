@@ -930,16 +930,16 @@
       return encontrada;
     };
 
-    // A semana já tem alguma linha preenchida (medicamento, combo ou quantidade)?
-    const semanaTemItens = (semana) => Array.from(semana.querySelectorAll('tbody[data-itens-semana] tr'))
-      .some((linha) => (linha.querySelector('[data-select-medicamento]')?.value || '')
-        || (linha.querySelector('[data-select-combo]')?.value || '')
-        || (linha.querySelector('input[name$="[quantidade]"]')?.value || ''));
+    // Remove apenas as linhas em branco que o formulário mantém como modelo.
+    // Itens já informados ficam na semana; o gerador acrescenta os novos.
+    const removerLinhasVazias = (semana) => {
+      semana.querySelectorAll('tbody[data-itens-semana] tr').forEach((linha) => {
+        const medicamento = linha.querySelector('[data-select-medicamento]')?.value || '';
+        const combo = linha.querySelector('[data-select-combo]')?.value || '';
+        const quantidade = linha.querySelector('input[name$="[quantidade]"]')?.value || '';
 
-    // Esvazia os itens da semana: o gerador regrava a lista inteira e anexar
-    // os itens novos aos antigos duplicava medicamentos
-    const removerTodosOsItens = (semana) => {
-      semana.querySelectorAll('tbody[data-itens-semana] tr').forEach((linha) => linha.remove());
+        if (!medicamento && !combo && !quantidade) linha.remove();
+      });
     };
 
     // Remove as semanas totalmente vazias (a tela sempre nasce com uma em branco)
@@ -1035,40 +1035,22 @@
         return;
       }
 
-      const data = dataDoCampo(dataInicio);
-
       removerSemanasVazias();
-
-      // Semana que já está na tela com medicamentos: os itens do gerador
-      // SUBSTITUEM os antigos (antes eles eram anexados, o que duplicava os
-      // itens e dobrava o valor da semana)
-      const semanasComItens = [];
-
-      for (let i = 0; i < numeroSemanas; i++) {
-        const semana = semanaComData(dataParaCampoData(data));
-
-        if (semana && semanaTemItens(semana)) {
-          semanasComItens.push(semana);
-        }
-
-        data.setDate(data.getDate() + intervalo);
-      }
-
-      if (semanasComItens.length && !window.confirm(
-        semanasComItens.length + ' semana(s) já têm medicamentos lançados e vão ser substituídas pelos itens do gerador. Continuar?'
-      )) {
-        return;
-      }
-
       const cursor = dataDoCampo(dataInicio);
+      const datasAplicacao = [];
 
       for (let i = 0; i < numeroSemanas; i++) {
         const dataSemana = dataParaCampoData(cursor);
-        const semana = semanaComData(dataSemana);
+        datasAplicacao.push(dataSemana);
+
+        cursor.setDate(cursor.getDate() + intervalo);
+      }
+
+      datasAplicacao.forEach((dataSemana) => {
+        let semana = semanaComData(dataSemana);
 
         if (semana) {
-          // Se a semana existia como pausa (sem aplicacao), ela passa a ser
-          // semana de aplicacao (igual ao gerador antigo, que desmarca a pausa)
+          // Uma data de aplicação transforma uma semana de pausa em aplicação.
           const caixaSemAplicacao = campoSemAplicacao(semana);
 
           if (caixaSemAplicacao?.checked) {
@@ -1076,16 +1058,15 @@
             aplicarSemAplicacao(semana);
           }
 
-          removerTodosOsItens(semana);
+          removerLinhasVazias(semana);
           itens.forEach((item) => adicionarItem(semana, item));
         } else {
           adicionarSemana({ data_prevista: dataSemana, itens: itens });
         }
+      });
 
-        cursor.setDate(cursor.getDate() + intervalo);
-      }
-
-      // Completa os buracos entre as semanas com semanas de pausa
+      // Garante que toda semana entre as datas do tratamento exista. As datas
+      // intermediárias novas são pausas; semanas existentes são preservadas.
       garantirSequenciaSemanal();
 
       // Limpa semanas que sobraram sem data, sem aplicacao e sem item

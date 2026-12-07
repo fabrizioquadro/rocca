@@ -7,6 +7,7 @@ enum StatusParcela: string
     case Aberta = 'aberta';
     case Parcial = 'parcial';
     case Paga = 'paga';
+    case Cancelada = 'cancelada';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum StatusParcela: string
             self::Aberta => 'Aberta',
             self::Parcial => 'Parcial',
             self::Paga => 'Paga',
+            self::Cancelada => 'Cancelada',
         };
     }
 
@@ -23,6 +25,7 @@ enum StatusParcela: string
             self::Aberta => 'bg-label-warning',
             self::Parcial => 'bg-label-info',
             self::Paga => 'bg-label-success',
+            self::Cancelada => 'bg-label-secondary',
         };
     }
 

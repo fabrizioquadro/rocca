@@ -14,6 +14,7 @@ use App\Models\PrescricaoAnexo;
 use App\Models\PrescricaoLog;
 use App\Services\FeegowService;
 use App\Services\PrescricaoEdicaoService;
+use App\Services\PrescricaoCancelamentoService;
 use App\Services\PrescricaoSemanaService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -177,6 +178,7 @@ class PrescricaoController extends Controller
      */
     public function edit(Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $prescricao->load(['paciente', 'clinica', 'anexos']);
 
         return view('prescricoes.edit', array_merge([
@@ -297,6 +299,7 @@ class PrescricaoController extends Controller
      */
     public function update(Request $request, Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $dados = $request->validate($this->regrasDoCabecalho(), $this->mensagensDoCabecalho());
 
         if ($request->has('semanas')) {
@@ -328,6 +331,7 @@ class PrescricaoController extends Controller
      */
     public function aplicarEdicao(Request $request, Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $guardado = $request->session()->get(self::SESSAO_EDICAO.'.'.$prescricao->id);
 
         $proprio = $guardado && ($guardado['user_id'] ?? null) === auth()->id();
@@ -684,6 +688,7 @@ class PrescricaoController extends Controller
      */
     public function storeAnexo(Request $request, Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $request->validate(
             [
                 'anexos' => ['required', 'array'],
@@ -709,6 +714,7 @@ class PrescricaoController extends Controller
      */
     public function storeObservacao(Request $request, Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $dados = $request->validate([
             'observacao' => ['required', 'string', 'max:2000'],
         ], [
@@ -733,6 +739,7 @@ class PrescricaoController extends Controller
      */
     public function destroyAnexo(Prescricao $prescricao, PrescricaoAnexo $anexo)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         abort_if($anexo->prescricao_id !== $prescricao->id, 404);
 
         PrescricaoLog::registrar($prescricao, TipoLogPrescricao::AnexoRemovido, 'Anexo removido: '.$anexo->nome.'.', [
@@ -759,6 +766,7 @@ class PrescricaoController extends Controller
      */
     public function enviarAnexosFeegow(Prescricao $prescricao)
     {
+        if ($bloqueio = $this->bloqueioSeCancelada($prescricao)) return $bloqueio;
         $prescricao->load(['paciente', 'anexos']);
 
         $pacienteFeegow = (int) ($prescricao->paciente->paciente_id ?? 0);
@@ -832,6 +840,7 @@ class PrescricaoController extends Controller
      */
     public function destroy(Prescricao $prescricao)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Uma prescrição cancelada não pode ser excluída.');
         if (! auth()->user()?->ehAdministrador()) {
             return back()->with('error', 'Só administradores podem excluir uma prescrição.');
         }
@@ -854,6 +863,25 @@ class PrescricaoController extends Controller
         return redirect()
             ->route('prescricoes.index')
             ->with('success', 'Prescrição excluída com sucesso.');
+    }
+
+    public function cancelar(Request $request, Prescricao $prescricao, PrescricaoCancelamentoService $cancelamentos)
+    {
+        if (! auth()->user()?->ehAdministrador()) {
+            return back()->with('error', 'Só administradores podem cancelar uma prescrição.');
+        }
+
+        $dados = $request->validate(['motivo_cancelamento' => ['required', 'string', 'max:2000']]);
+        $cancelamentos->cancelar($prescricao, $dados['motivo_cancelamento']);
+
+        return redirect()->route('prescricoes.show', $prescricao)->with('success', 'Prescrição cancelada. As semanas abertas foram canceladas e o histórico foi preservado.');
+    }
+
+    private function bloqueioSeCancelada(Prescricao $prescricao)
+    {
+        return $prescricao->esta_cancelada
+            ? redirect()->route('prescricoes.show', $prescricao)->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.')
+            : null;
     }
 
     /**

@@ -9,6 +9,7 @@ enum StatusSemana: string
     case Atendimento = 'atendimento';
     case Aplicada = 'aplicada';
     case AplicacaoParcial = 'aplicacao_parcial';
+    case Cancelada = 'cancelada';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum StatusSemana: string
             self::Atendimento => 'Atendimento',
             self::Aplicada => 'Aplicada',
             self::AplicacaoParcial => 'Aplicação Parcial',
+            self::Cancelada => 'Cancelada',
         };
     }
 
@@ -29,6 +31,7 @@ enum StatusSemana: string
             self::Atendimento => 'bg-label-warning',
             self::Aplicada => 'bg-label-success',
             self::AplicacaoParcial => 'bg-label-danger',
+            self::Cancelada => 'bg-label-secondary',
         };
     }
 

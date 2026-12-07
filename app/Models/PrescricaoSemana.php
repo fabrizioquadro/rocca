@@ -107,7 +107,8 @@ class PrescricaoSemana extends Model
      */
     public function getPodeIniciarAtendimentoAttribute(): bool
     {
-        return in_array($this->status, [StatusSemana::FilaAplicacao, StatusSemana::AplicacaoParcial], true)
+        return ! $this->prescricao?->esta_cancelada
+            && in_array($this->status, [StatusSemana::FilaAplicacao, StatusSemana::AplicacaoParcial], true)
             && $this->atendimentoAberto === null;
     }
 
@@ -260,7 +261,10 @@ class PrescricaoSemana extends Model
      */
     public function getPodeSerAlteradaAttribute(): bool
     {
-        return ! $this->tem_aplicacao || $this->status === StatusSemana::Agendada;
+        return $this->status !== StatusSemana::Cancelada
+            && ! $this->prescricao?->esta_cancelada && (! $this->tem_aplicacao
+            || $this->status === StatusSemana::Agendada
+            || $this->status === StatusSemana::AplicacaoParcial);
     }
 
     /**
@@ -304,7 +308,7 @@ class PrescricaoSemana extends Model
      */
     public function getPodeSerExcluidaAttribute(): bool
     {
-        return ! $this->tem_aplicacao_ampola_miligrama;
+        return ! $this->prescricao?->esta_cancelada && ! $this->tem_aplicacao_ampola_miligrama;
     }
 
     /**
@@ -343,7 +347,7 @@ class PrescricaoSemana extends Model
      */
     public function getPodeIrParaFilaAttribute(): bool
     {
-        return $this->semanas_anteriores_pendentes->isEmpty();
+        return ! $this->prescricao?->esta_cancelada && $this->semanas_anteriores_pendentes->isEmpty();
     }
 
     /**
@@ -401,7 +405,8 @@ class PrescricaoSemana extends Model
      */
     private function envioParaFilaNoMenu(): bool
     {
-        return in_array($this->status, [StatusSemana::Agendada, StatusSemana::AplicacaoParcial], true)
+        return ! $this->prescricao?->esta_cancelada
+            && in_array($this->status, [StatusSemana::Agendada, StatusSemana::AplicacaoParcial], true)
             && $this->pagamento_liberado;
     }
 

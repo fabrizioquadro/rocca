@@ -27,11 +27,11 @@
       <div class="d-flex flex-wrap align-items-center gap-2">
         <i class="ri-nurse-line ri-24px text-primary"></i>
         <h4 class="fw-semibold mb-0">Enfermagem</h4>
-        <span class="badge bg-label-info">{{ $fila->count() }}</span>
+        <span class="badge bg-label-info">{{ $filaAgrupada->count() }}</span>
       </div>
 
       <span class="text-muted small">
-        Na fila de aplicação, pela ordem de chegada — clique em "Iniciar atendimento" quando chamar o paciente
+        Semanas da mesma prescrição agrupadas — inicie juntas quando chamar o paciente
       </span>
     </div>
 
@@ -43,7 +43,7 @@
               <th class="text-center" style="width: 60px;"></th>
               <th>Paciente</th>
               <th style="width: 110px;">Prescrição</th>
-              <th class="text-center" style="width: 90px;">Semana</th>
+              <th style="width: 190px;">Semanas</th>
               <th style="width: 150px;">Data prevista</th>
               <th style="width: 160px;">Chegada</th>
               <th style="width: 170px;">Situação</th>
@@ -52,7 +52,12 @@
             </tr>
           </thead>
           <tbody>
-            @foreach ($fila as $semana)
+            @foreach ($filaAgrupada as $semanas)
+              @php
+                $semana = $semanas->first();
+                $prescricao = $semana->prescricao;
+                $primeiraChegada = $semanas->whereNotNull('chegada_em')->sortBy('chegada_em')->first();
+              @endphp
               <tr>
                 <td class="text-center">
                   <div class="dropdown">
@@ -68,101 +73,109 @@
                     <div class="dropdown-menu dropdown-menu-end">
                       <form
                         method="POST"
-                        action="{{ route('prescricoes.semanas.atendimento.iniciar', [$semana->prescricao, $semana]) }}"
-                        data-confirmar="Iniciar o atendimento da semana {{ $semana->numero }}? Você fica responsável por ele.">
+                        action="{{ route('prescricoes.enfermagem.iniciar-grupo', $prescricao) }}"
+                        data-confirmar="Iniciar o atendimento das {{ $semanas->count() }} semana(s) desta prescrição? Você ficará responsável por todas.">
                         @csrf
                         <button type="submit" class="dropdown-item text-primary">
-                          <i class="ri-play-circle-line me-2"></i>Iniciar atendimento
+                          <i class="ri-play-circle-line me-2"></i>Iniciar {{ $semanas->count() }} semana(s)
                         </button>
                       </form>
 
-                      <a class="dropdown-item" href="{{ route('prescricoes.semanas.show', [$semana->prescricao, $semana]) }}">
-                        <i class="ri-arrow-right-circle-line me-2"></i>Acessar semana
-                      </a>
-
-                      <a class="dropdown-item" href="{{ route('prescricoes.show', $semana->prescricao) }}">
+                      <a class="dropdown-item" href="{{ route('prescricoes.show', $prescricao) }}">
                         <i class="ri-file-list-2-line me-2"></i>Acessar prescrição
                       </a>
 
-                      {{-- Paciente não compareceu: a semana volta para o agendamento --}}
-                      @if ($semana->pode_voltar_para_agendada)
-                        <form
-                          method="POST"
-                          action="{{ route('prescricoes.semanas.devolver', [$semana->prescricao, $semana]) }}"
-                          data-confirmar="Devolver a semana {{ $semana->numero }} para Agendada? A liberação sem pagamento será desfeita.">
-                          @csrf
-                          <button type="submit" class="dropdown-item text-warning">
-                            <i class="ri-arrow-go-back-line me-2"></i>Devolver para Agendada
-                          </button>
-                        </form>
-                      @endif
+                      <div class="dropdown-divider"></div>
+                      @foreach ($semanas as $semanaDaFila)
+                        <a class="dropdown-item" href="{{ route('prescricoes.semanas.show', [$prescricao, $semanaDaFila]) }}">
+                          <i class="ri-arrow-right-circle-line me-2"></i>Semana {{ $semanaDaFila->numero }}
+                        </a>
+                        @if ($semanaDaFila->pode_voltar_para_agendada)
+                          <form
+                            method="POST"
+                            action="{{ route('prescricoes.semanas.devolver', [$prescricao, $semanaDaFila]) }}"
+                            data-confirmar="Devolver a semana {{ $semanaDaFila->numero }} para Agendada? A liberação sem pagamento será desfeita.">
+                            @csrf
+                            <button type="submit" class="dropdown-item text-warning">
+                              <i class="ri-arrow-go-back-line me-2"></i>Devolver semana {{ $semanaDaFila->numero }}
+                            </button>
+                          </form>
+                        @endif
+                      @endforeach
                     </div>
                   </div>
                 </td>
                 <td>
-                  {{ $semana->prescricao->paciente?->nome ?? '—' }}
+                  {{ $prescricao->paciente?->nome ?? '—' }}
 
-                  @if ($semana->prescricao->paciente?->nascimento)
+                  @if ($prescricao->paciente?->nascimento)
                     <div class="text-body-secondary small">
-                      Nasc. {{ $semana->prescricao->paciente->nascimento_formatado }}
-                      @if ($semana->prescricao->paciente->idade !== null)
-                        · {{ $semana->prescricao->paciente->idade }} anos
+                      Nasc. {{ $prescricao->paciente->nascimento_formatado }}
+                      @if ($prescricao->paciente->idade !== null)
+                        · {{ $prescricao->paciente->idade }} anos
                       @endif
                     </div>
                   @endif
 
                   {{-- Observação cadastrada no paciente: precisa aparecer para a enfermagem --}}
-                  @if ($semana->prescricao->paciente?->observacao)
+                  @if ($prescricao->paciente?->observacao)
                     <div class="text-warning small text-wrap" style="max-width: 320px;">
-                      <i class="ri-alert-line"></i> {{ $semana->prescricao->paciente->observacao }}
+                      <i class="ri-alert-line"></i> {{ $prescricao->paciente->observacao }}
                     </div>
                   @endif
                 </td>
                 <td>
-                  <a href="{{ route('prescricoes.show', $semana->prescricao) }}">
-                    #{{ $semana->prescricao->id }}
+                  <a href="{{ route('prescricoes.show', $prescricao) }}">
+                    #{{ $prescricao->id }}
                   </a>
                 </td>
-                <td class="text-center fw-semibold">
-                  {{ $semana->numero }}/{{ $semana->prescricao->quantidade_semanas }}
-                </td>
-                <td data-order="{{ $semana->data_prevista?->format('Y-m-d') }}">
-                  {{ $semana->data_prevista_formatada ?? '—' }}
-
-                  @if ($semana->foi_liberada)
-                    <div class="text-warning small" title="{{ $semana->liberacao_descricao }}">
-                      <i class="ri-lock-unlock-line"></i> Liberada sem pagamento
+                <td>
+                  @foreach ($semanas as $semanaDaFila)
+                    <div class="small fw-semibold">
+                      {{ $semanaDaFila->numero }}/{{ $prescricao->quantidade_semanas }}
+                      <span class="text-body-secondary fw-normal">· {{ $semanaDaFila->data_prevista_formatada ?? '—' }}</span>
                     </div>
-                  @endif
+                  @endforeach
                 </td>
-                <td data-order="{{ $semana->chegada_em?->format('Y-m-d H:i') }}">
-                  @if ($semana->chegada_em)
-                    {{ $semana->chegada_em_formatada }}
-
-                    @if ($semana->tempo_de_espera)
-                      <div class="text-body-secondary small">esperando {{ $semana->tempo_de_espera }}</div>
-                    @endif
+                <td data-order="{{ $semanas->first()->data_prevista?->format('Y-m-d') }}">
+                  @foreach ($semanas as $semanaDaFila)
+                    <div class="small">
+                      {{ $semanaDaFila->data_prevista_formatada ?? '—' }}
+                      @if ($semanaDaFila->foi_liberada)
+                        <span class="text-warning" title="{{ $semanaDaFila->liberacao_descricao }}">(liberada)</span>
+                      @endif
+                    </div>
+                  @endforeach
+                </td>
+                <td data-order="{{ $primeiraChegada?->chegada_em?->format('Y-m-d H:i') }}">
+                  @if ($primeiraChegada?->chegada_em)
+                    {{ $primeiraChegada->chegada_em_formatada }}
+                    <div class="text-body-secondary small">{{ $semanas->count() }} semanas na fila</div>
                   @else
                     <span class="text-muted">—</span>
                   @endif
                 </td>
                 <td>
-                  <span class="badge {{ $semana->status->corBadge() }}">{{ $semana->status->label() }}</span>
+                  <span class="badge bg-label-info">{{ $semanas->count() }} na fila</span>
                 </td>
-                <td>{{ $semana->prescricao->clinica?->nome ?? '—' }}</td>
+                <td>{{ $prescricao->clinica?->nome ?? '—' }}</td>
                 <td class="text-wrap">
-                  @forelse ($semana->itens as $item)
-                    <div class="{{ $item->gera_aplicacao ? '' : 'text-muted' }}">
-                      <span class="fw-semibold">{{ $item->quantidade_formatada }}</span>
-                      × {{ $item->nome }}
-
-                      @if (! $item->gera_aplicacao)
-                        <span class="small">(sem aplicação)</span>
-                      @endif
+                  @foreach ($semanas as $semanaDaFila)
+                    <div class="mb-2">
+                      <small class="fw-semibold">Semana {{ $semanaDaFila->numero }}</small>
+                      @forelse ($semanaDaFila->itens as $item)
+                        <div class="{{ $item->gera_aplicacao ? '' : 'text-muted' }}">
+                          <span class="fw-semibold">{{ $item->quantidade_formatada }}</span>
+                          × {{ $item->nome }}
+                          @if (! $item->gera_aplicacao)
+                            <span class="small">(sem aplicação)</span>
+                          @endif
+                        </div>
+                      @empty
+                        <div class="text-muted">Sem itens</div>
+                      @endforelse
                     </div>
-                  @empty
-                    <span class="text-muted">Sem itens</span>
-                  @endforelse
+                  @endforeach
                 </td>
               </tr>
             @endforeach
@@ -178,7 +191,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2">
         <i class="ri-heart-pulse-line ri-24px text-warning"></i>
         <h4 class="fw-semibold mb-0">Em atendimento</h4>
-        <span class="badge bg-label-warning">{{ $atendimentos->count() }}</span>
+        <span class="badge bg-label-warning">{{ $atendimentosAgrupados->count() }}</span>
       </div>
 
       <span class="text-muted small">
@@ -194,7 +207,7 @@
               <th class="text-center" style="width: 60px;"></th>
               <th>Paciente</th>
               <th style="width: 110px;">Prescrição</th>
-              <th class="text-center" style="width: 90px;">Semana</th>
+              <th style="width: 190px;">Semanas</th>
               <th style="width: 180px;">Em atendimento desde</th>
               <th style="width: 180px;">Responsável</th>
               <th>Clínica</th>
@@ -202,10 +215,12 @@
             </tr>
           </thead>
           <tbody>
-            @foreach ($atendimentos as $atendimento)
+            @foreach ($atendimentosAgrupados as $grupoAtendimentos)
               @php
+                $atendimento = $grupoAtendimentos->first();
                 $semana = $atendimento->semana;
                 $meu = $atendimento->podeSerConduzidoPor(auth()->user());
+                $prescricao = $semana->prescricao;
               @endphp
 
               <tr>
@@ -224,62 +239,62 @@
                       @if ($meu)
                         <a
                           class="dropdown-item text-primary"
-                          href="{{ route('prescricoes.semanas.aplicar.form', [$semana->prescricao, $semana]) }}">
-                          <i class="ri-syringe-line me-2"></i>Registrar aplicação
+                          href="{{ route('prescricoes.enfermagem.aplicar-grupo', $prescricao) }}">
+                          <i class="ri-syringe-line me-2"></i>Registrar {{ $grupoAtendimentos->count() }} semana(s)
                         </a>
-
-                        <a class="dropdown-item" href="{{ route('prescricoes.semanas.show', [$semana->prescricao, $semana]) }}">
-                          <i class="ri-arrow-right-circle-line me-2"></i>Acessar semana
-                        </a>
-
-                        <form
-                          method="POST"
-                          action="{{ route('prescricoes.semanas.devolver', [$semana->prescricao, $semana]) }}"
-                          data-confirmar="Devolver a semana {{ $semana->numero }} para Agendada?">
-                          @csrf
-                          <button type="submit" class="dropdown-item text-warning">
-                            <i class="ri-arrow-go-back-line me-2"></i>Devolver para Agendada
-                          </button>
-                        </form>
                       @else
                         <span class="dropdown-item disabled" title="{{ $atendimento->bloqueio_de_outro_usuario }}">
                           <i class="ri-lock-line me-2"></i>Registrar aplicação
                         </span>
-
-                        <a class="dropdown-item" href="{{ route('prescricoes.semanas.show', [$semana->prescricao, $semana]) }}">
-                          <i class="ri-eye-line me-2"></i>Visualizar semana
-                        </a>
                       @endif
 
-                      <a class="dropdown-item" href="{{ route('prescricoes.show', $semana->prescricao) }}">
+                      @foreach ($grupoAtendimentos as $atendimentoSemana)
+                        <a class="dropdown-item" href="{{ route('prescricoes.semanas.show', [$prescricao, $atendimentoSemana->semana]) }}">
+                          <i class="ri-eye-line me-2"></i>Visualizar semana {{ $atendimentoSemana->semana->numero }}
+                        </a>
+                        @if ($meu && $atendimentoSemana->semana->pode_voltar_para_agendada)
+                          <form
+                            method="POST"
+                            action="{{ route('prescricoes.semanas.devolver', [$prescricao, $atendimentoSemana->semana]) }}"
+                            data-confirmar="Devolver a semana {{ $atendimentoSemana->semana->numero }} para Agendada?">
+                            @csrf
+                            <button type="submit" class="dropdown-item text-warning">
+                              <i class="ri-arrow-go-back-line me-2"></i>Devolver semana {{ $atendimentoSemana->semana->numero }}
+                            </button>
+                          </form>
+                        @endif
+                      @endforeach
+
+                      <a class="dropdown-item" href="{{ route('prescricoes.show', $prescricao) }}">
                         <i class="ri-file-list-2-line me-2"></i>Acessar prescrição
                       </a>
                     </div>
                   </div>
                 </td>
                 <td>
-                  {{ $semana->prescricao->paciente?->nome ?? '—' }}
+                  {{ $prescricao->paciente?->nome ?? '—' }}
 
-                  @if ($semana->prescricao->paciente?->observacao)
+                  @if ($prescricao->paciente?->observacao)
                     <div class="text-warning small text-wrap" style="max-width: 320px;">
-                      <i class="ri-alert-line"></i> {{ $semana->prescricao->paciente->observacao }}
+                      <i class="ri-alert-line"></i> {{ $prescricao->paciente->observacao }}
                     </div>
                   @endif
                 </td>
                 <td>
-                  <a href="{{ route('prescricoes.show', $semana->prescricao) }}">
-                    #{{ $semana->prescricao->id }}
+                  <a href="{{ route('prescricoes.show', $prescricao) }}">
+                    #{{ $prescricao->id }}
                   </a>
                 </td>
-                <td class="text-center fw-semibold">
-                  {{ $semana->numero }}/{{ $semana->prescricao->quantidade_semanas }}
+                <td>
+                  @foreach ($grupoAtendimentos as $atendimentoSemana)
+                    <div class="small fw-semibold">
+                      Semana {{ $atendimentoSemana->semana->numero }}/{{ $prescricao->quantidade_semanas }}
+                    </div>
+                  @endforeach
                 </td>
                 <td data-order="{{ $atendimento->iniciado_em?->format('Y-m-d H:i') }}">
                   {{ $atendimento->iniciado_em_formatado }}
-
-                  @if ($semana->chegada_em)
-                    <div class="text-body-secondary small">chegou {{ $semana->chegada_em->format('H:i') }}</div>
-                  @endif
+                  <div class="text-body-secondary small">{{ $grupoAtendimentos->count() }} semanas em atendimento</div>
                 </td>
                 <td>
                   {{ $atendimento->iniciadoPor?->nome ?? '—' }}
@@ -288,20 +303,24 @@
                     <span class="badge bg-label-primary ms-1">você</span>
                   @endif
                 </td>
-                <td>{{ $semana->prescricao->clinica?->nome ?? '—' }}</td>
+                <td>{{ $prescricao->clinica?->nome ?? '—' }}</td>
                 <td class="text-wrap">
-                  @forelse ($semana->itens as $item)
-                    <div class="{{ $item->status === \App\Enums\StatusSemanaItem::Aplicado ? 'text-muted' : '' }}">
-                      <span class="fw-semibold">{{ $item->quantidade_formatada }}</span>
-                      × {{ $item->nome }}
-
-                      @if ($item->status === \App\Enums\StatusSemanaItem::Aplicado)
-                        <span class="badge bg-label-success">aplicado</span>
-                      @endif
+                  @foreach ($grupoAtendimentos as $atendimentoSemana)
+                    <div class="mb-2">
+                      <small class="fw-semibold">Semana {{ $atendimentoSemana->semana->numero }}</small>
+                      @forelse ($atendimentoSemana->semana->itens as $item)
+                        <div class="{{ $item->status === \App\Enums\StatusSemanaItem::Aplicado ? 'text-muted' : '' }}">
+                          <span class="fw-semibold">{{ $item->quantidade_formatada }}</span>
+                          × {{ $item->nome }}
+                          @if ($item->status === \App\Enums\StatusSemanaItem::Aplicado)
+                            <span class="badge bg-label-success">aplicado</span>
+                          @endif
+                        </div>
+                      @empty
+                        <div class="text-muted">Sem itens</div>
+                      @endforelse
                     </div>
-                  @empty
-                    <span class="text-muted">Sem itens</span>
-                  @endforelse
+                  @endforeach
                 </td>
               </tr>
             @endforeach

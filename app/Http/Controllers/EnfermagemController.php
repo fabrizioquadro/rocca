@@ -45,6 +45,11 @@ class EnfermagemController extends Controller
             ->orderBy('numero')
             ->get();
 
+        $filaAgrupada = $fila
+            ->groupBy('prescricao_id')
+            ->map(fn ($semanas) => $semanas->sortBy('numero')->values())
+            ->values();
+
         // Atendimentos abertos: o paciente está sendo atendido agora.
         // Só quem iniciou o atendimento pode registrar a aplicação e finalizar.
         $atendimentos = PrescricaoSemanaAtendimento::with([
@@ -57,6 +62,11 @@ class EnfermagemController extends Controller
             ->whereNull('finalizado_em')
             ->orderBy('iniciado_em')
             ->get();
+
+        $atendimentosAgrupados = $atendimentos
+            ->groupBy(fn ($atendimento) => $atendimento->semana->prescricao_id.'-'.$atendimento->iniciado_por_user_id)
+            ->map(fn ($grupo) => $grupo->sortBy(fn ($atendimento) => $atendimento->semana->numero)->values())
+            ->values();
 
         // Quantitativo do DIA por usuário: quantos PACIENTES cada um atendeu.
         // Cada aplicação leva ao atendimento, que leva à semana e à prescrição
@@ -81,7 +91,9 @@ class EnfermagemController extends Controller
         // atendido por mais de um usuário.
         $totalPacientes = $this->pacientesDistintos($aplicacoesDoDia);
 
-        return view('enfermagem.index', compact('fila', 'atendimentos', 'pacientesPorUsuario', 'totalPacientes'));
+        return view('enfermagem.index', compact(
+            'fila', 'filaAgrupada', 'atendimentos', 'atendimentosAgrupados', 'pacientesPorUsuario', 'totalPacientes'
+        ));
     }
 
     /**

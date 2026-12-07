@@ -17,9 +17,24 @@
         </a>
 
         {{-- Dados do cabeçalho, anexos, medicamentos e semanas --}}
-        <a href="{{ route('prescricoes.edit', $prescricao) }}" class="btn btn-primary">
-          <i class="ri-file-edit-line me-1"></i>Editar prescrição
-        </a>
+        @unless ($prescricao->esta_cancelada)
+          <a href="{{ route('prescricoes.edit', $prescricao) }}" class="btn btn-primary">
+            <i class="ri-file-edit-line me-1"></i>Editar prescrição
+          </a>
+          @if (auth()->user()?->ehAdministrador())
+            <details class="dropdown">
+              <summary class="btn btn-outline-danger list-unstyled"><i class="ri-close-circle-line me-1"></i>Cancelar tratamento</summary>
+              <form method="POST" action="{{ route('prescricoes.cancelar', $prescricao) }}" class="dropdown-menu dropdown-menu-end p-3 show" style="min-width: 320px" data-confirmar="Cancelar a prescrição #{{ $prescricao->id }}? As semanas e parcelas abertas serão canceladas; aplicações e pagamentos existentes serão preservados.">
+                @csrf
+                <label class="form-label" for="motivo_cancelamento">Motivo do cancelamento *</label>
+                <textarea id="motivo_cancelamento" name="motivo_cancelamento" class="form-control mb-2" rows="3" maxlength="2000" required>{{ old('motivo_cancelamento') }}</textarea>
+                <button type="submit" class="btn btn-danger w-100">Confirmar cancelamento</button>
+              </form>
+            </details>
+          @endif
+        @else
+          <span class="badge bg-label-secondary">Cancelada em {{ $prescricao->cancelada_em->format('d/m/Y H:i') }}</span>
+        @endunless
 
         {{-- Prescrição detalhada em uma página (com PDF e impressão) --}}
         <a href="{{ route('prescricoes.imprimir', $prescricao) }}" class="btn btn-outline-info">
@@ -33,7 +48,7 @@
 
         {{-- Excluir prescrição: só administradores e só enquanto nenhuma semana
              tiver aplicação de Ampola/Miligrama --}}
-        @if (auth()->user()?->ehAdministrador())
+        @if (auth()->user()?->ehAdministrador() && ! $prescricao->esta_cancelada)
           @if ($prescricao->pode_ser_excluida)
             <form
               method="POST"
@@ -53,6 +68,17 @@
         @endif
       </div>
     </div>
+
+    @if ($prescricao->esta_cancelada)
+      <div class="card-body pt-0">
+        <div class="alert alert-secondary mb-0">
+          <strong>Tratamento cancelado</strong>
+          <div>Por: {{ $prescricao->canceladaPor?->nome ?? 'usuário removido' }} · {{ $prescricao->cancelada_em->format('d/m/Y H:i') }}</div>
+          <div>Motivo: {{ $prescricao->motivo_cancelamento }}</div>
+          <small>Aplicações e pagamentos já registrados foram preservados. As semanas e parcelas abertas foram canceladas.</small>
+        </div>
+      </div>
+    @endif
 
     @if (session('success') || session('error') || $errors->any())
       {{-- pb-0 + alertas mb-0 deixavam a mensagem colada na borda do card --}}
@@ -277,7 +303,7 @@
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="fw-semibold mb-0">Anexos</h6>
 
-            @if ($prescricao->anexos->isNotEmpty())
+            @if ($prescricao->anexos->isNotEmpty() && ! $prescricao->esta_cancelada)
               <form method="POST" action="{{ route('prescricoes.anexos.feegow', $prescricao) }}">
                 @csrf
                 <button
@@ -312,6 +338,7 @@
                   @endif
                 </div>
 
+                @unless ($prescricao->esta_cancelada)
                 <form
                   method="POST"
                   action="{{ route('prescricoes.anexos.destroy', [$prescricao, $anexo]) }}"
@@ -322,6 +349,7 @@
                     <i class="ri-delete-bin-7-line"></i>
                   </button>
                 </form>
+                @endunless
               </li>
             @empty
               <li class="list-group-item text-muted">Nenhum anexo enviado.</li>
@@ -376,7 +404,7 @@
 
                             {{-- Semana paga e ainda fora do fluxo (agendada ou com aplicação
                                  parcial): entra na fila de aplicação direto daqui --}}
-                            @if ($semana->pode_enviar_para_fila)
+                            @if (! $prescricao->esta_cancelada && $semana->pode_enviar_para_fila)
                               <form
                                 method="POST"
                                 action="{{ route('prescricoes.semanas.fila', [$prescricao, $semana]) }}"
@@ -397,7 +425,7 @@
                             @endif
 
                             {{-- Paciente não compareceu: a semana volta para o agendamento --}}
-                            @if ($semana->pode_voltar_para_agendada)
+                            @if (! $prescricao->esta_cancelada && $semana->pode_voltar_para_agendada)
                               <form
                                 method="POST"
                                 action="{{ route('prescricoes.semanas.devolver', [$prescricao, $semana]) }}"
@@ -409,7 +437,7 @@
                               </form>
                             @endif
 
-                            @if ($semana->pode_ser_alterada)
+                            @if (! $prescricao->esta_cancelada && $semana->pode_ser_alterada)
                               <a class="dropdown-item" href="{{ route('prescricoes.semanas.edit', [$prescricao, $semana]) }}">
                                 <i class="ri-edit-line me-2"></i>Editar
                               </a>
@@ -420,7 +448,7 @@
                               </span>
                             @endif
 
-                            @if ($semana->pode_ser_excluida)
+                            @if (! $prescricao->esta_cancelada && $semana->pode_ser_excluida)
                               <form
                                 method="POST"
                                 action="{{ route('prescricoes.semanas.destroy', [$prescricao, $semana]) }}"
@@ -509,6 +537,7 @@
             <span class="text-muted small">Pago: <strong>{{ $financeiro->valor_pago_formatado }}</strong></span>
             <span class="text-muted small">Em aberto: <strong>{{ $financeiro->valor_aberto_formatado }}</strong></span>
 
+            @unless ($prescricao->esta_cancelada)
             <button
               type="button"
               class="btn btn-sm btn-outline-primary"
@@ -518,6 +547,7 @@
               aria-controls="painel-financeiro">
               <i class="ri-edit-line me-1"></i>Editar desconto/adicional
             </button>
+            @endunless
           </div>
         </div>
 
@@ -528,6 +558,7 @@
         @endif
 
         {{-- Ajustes do financeiro: na edição o desconto é sempre em valor (R$) --}}
+        @unless ($prescricao->esta_cancelada)
         <div
           class="collapse {{ $errors->has('desconto_valor') || $errors->has('adicional_valor') || $errors->has('observacao') ? 'show' : '' }}"
           id="painel-financeiro">
@@ -599,8 +630,10 @@
             </small>
           </form>
         </div>
+        @endunless
 
         {{-- Efetuar pagamento: o valor entra da 1ª parcela para a última --}}
+        @unless ($prescricao->esta_cancelada)
         <form
           method="POST"
           action="{{ route('prescricoes.pagamentos.store', $prescricao) }}"
@@ -716,6 +749,7 @@
             </button>
           </div>
         </form>
+        @endunless
 
         <div class="table-responsive">
           <table class="table table-sm table-bordered align-middle mb-0">
@@ -835,6 +869,7 @@
                     <td class="text-muted">{{ $pagamento->user?->nome ?? '—' }}</td>
                     <td class="text-center">
                       <div class="d-flex justify-content-center gap-1">
+                        @unless ($prescricao->esta_cancelada)
                         {{-- Corrigir valor, forma, data, ID ou observação do pagamento --}}
                         <button
                           type="button"
@@ -855,6 +890,7 @@
                             <i class="ri-delete-bin-7-line"></i>
                           </button>
                         </form>
+                        @endunless
                       </div>
                     </td>
                   </tr>
@@ -878,14 +914,18 @@
             </div>
           @endif
 
-          @include('prescricoes._modal-pagamento')
+          @unless ($prescricao->esta_cancelada)
+            @include('prescricoes._modal-pagamento')
+          @endunless
         @endif
       @endif
         </div>
 
         {{-- Fiscal: notas fiscais (NFS-e) emitidas para esta prescrição --}}
         <div class="tab-pane fade {{ $abaAtiva === 'fiscal' ? 'show active' : '' }}" id="aba-fiscal" role="tabpanel">
-          @include('prescricoes._aba-fiscal')
+          @unless ($prescricao->esta_cancelada)
+            @include('prescricoes._aba-fiscal')
+          @endunless
 
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="fw-semibold mb-0">Notas fiscais</h6>
@@ -929,6 +969,7 @@
 
         {{-- Observações: cada registro guarda o texto, o autor e a data/hora --}}
         <div class="tab-pane fade {{ $abaAtiva === 'observacoes' ? 'show active' : '' }}" id="aba-observacoes" role="tabpanel">
+          @unless ($prescricao->esta_cancelada)
           <form method="POST" action="{{ route('prescricoes.observacoes.store', $prescricao) }}" class="mb-5">
             @csrf
 
@@ -954,6 +995,7 @@
               </button>
             </div>
           </form>
+          @endunless
 
           <h6 class="fw-semibold mb-3">Histórico</h6>
 

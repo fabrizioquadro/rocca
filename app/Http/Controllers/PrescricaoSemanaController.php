@@ -87,6 +87,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function registrarNaFeegow(Prescricao $prescricao, PrescricaoSemana $semana, FeegowAplicacaoService $feegow)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         if (! $feegow->configurado()) {
@@ -113,19 +114,31 @@ class PrescricaoSemanaController extends Controller
      */
     public function edit(Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return redirect()->route('prescricoes.show', $prescricao)->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         if ($bloqueio = $this->bloqueioDeAlteracao($prescricao, $semana)) {
             return $bloqueio;
         }
 
-        $semana->load(['itens.medicamento', 'itens.combo', 'parcelas']);
+        $semana->load(['itens.medicamento', 'itens.combo', 'itens.aplicacoes', 'parcelas']);
+
+        $edicaoParcial = $semana->status === StatusSemana::AplicacaoParcial;
+        $itensEditaveis = $edicaoParcial
+            ? $semana->itens->filter(fn ($item) => $item->status === StatusSemanaItem::Pendente
+                && $item->aplicacoes->isEmpty())
+            : $semana->itens;
+        $itensProtegidos = $edicaoParcial
+            ? $semana->itens->reject(fn ($item) => $itensEditaveis->contains('id', $item->id))
+            : collect();
 
         $medicamentos = Medicamento::orderBy('nome')->get();
         $combos = Combo::with('itens.medicamento')->orderBy('nome')->get();
-        $itens = old('itens', $this->itensParaFormulario($semana));
+        $itens = old('itens', $this->itensParaFormulario($itensEditaveis));
 
-        return view('prescricoes.semanas.edit', compact('prescricao', 'semana', 'medicamentos', 'combos', 'itens'));
+        return view('prescricoes.semanas.edit', compact(
+            'prescricao', 'semana', 'medicamentos', 'combos', 'itens', 'edicaoParcial', 'itensProtegidos'
+        ));
     }
 
     /**
@@ -133,6 +146,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function update(Request $request, Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         if ($bloqueio = $this->bloqueioDeAlteracao($prescricao, $semana)) {
@@ -157,21 +171,44 @@ class PrescricaoSemanaController extends Controller
 
             $semAplicacao = (bool) ($dados['sem_aplicacao'] ?? false);
 
-            $semana->loadMissing('itens');
+            $semana->loadMissing('itens.aplicacoes');
+
+            $edicaoParcial = $semana->status === StatusSemana::AplicacaoParcial;
+
+            if ($edicaoParcial && $semAplicacao) {
+                throw ValidationException::withMessages([
+                    'sem_aplicacao' => 'Uma semana com aplicação registrada não pode ser marcada como sem aplicação.',
+                ]);
+            }
+
+            $itensEditaveis = $edicaoParcial
+                ? $semana->itens->filter(fn ($item) => $item->status === StatusSemanaItem::Pendente
+                    && $item->aplicacoes->isEmpty())
+                : $semana->itens;
+            $itensProtegidos = $edicaoParcial
+                ? $semana->itens->reject(fn ($item) => $itensEditaveis->contains('id', $item->id))
+                : collect();
 
             // Semana sem aplicação não leva medicamentos
-            $itens = $semAplicacao
+            $itensNovos = $semAplicacao
                 ? []
                 : $this->semanas->prepararItens(
                     $dados['itens'] ?? [],
-                    $this->semanas->valoresAnteriores($semana->itens)
+                    $this->semanas->valoresAnteriores($itensEditaveis)
                 )['itens'];
 
-            if (! $semAplicacao && count($itens) === 0) {
+            if (! $semAplicacao && count($itensNovos) === 0 && $itensProtegidos->isEmpty()) {
                 throw ValidationException::withMessages([
                     'itens' => 'Informe pelo menos um medicamento ou combo (ou marque a semana como "sem aplicação").',
                 ]);
             }
+
+            $itens = array_merge(
+                $itensProtegidos->map(fn ($item) => $item->only([
+                    'tipo', 'medicamento_id', 'combo_id', 'quantidade', 'valor', 'gera_aplicacao', 'status', 'observacao',
+                ]))->all(),
+                $itensNovos
+            );
 
             $emFluxo = in_array($semana->status, [
                 StatusSemana::FilaAplicacao,
@@ -188,9 +225,15 @@ class PrescricaoSemanaController extends Controller
                 $status = $this->semanas->statusDaSemana($itens);
             }
 
-            $semana->itens()->delete();
+            if ($edicaoParcial) {
+                $semana->itens()->whereIn('id', $itensEditaveis->pluck('id'))->delete();
+            } else {
+                $semana->itens()->delete();
+            }
 
-            foreach ($itens as $item) {
+            $itensParaCriar = $edicaoParcial ? $itensNovos : $itens;
+
+            foreach ($itensParaCriar as $item) {
                 $semana->itens()->create($item);
             }
 
@@ -229,6 +272,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function destroy(Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         // Exclusão liberada para todos os perfis, mas bloqueada quando a semana
@@ -325,6 +369,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function enviarParaFila(Request $request, Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         $dados = $request->validate([
@@ -372,6 +417,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function formAplicacao(Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return redirect()->route('prescricoes.show', $prescricao)->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         $atendimento = $semana->atendimentoAberto;
@@ -416,6 +462,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function abrirVasilhame(Request $request, Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         $dados = $request->validate([
@@ -505,6 +552,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function aplicar(Request $request, Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         $atendimento = $semana->atendimentoAberto;
@@ -566,6 +614,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function iniciarAtendimento(Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         DB::transaction(function () use ($semana) {
@@ -575,6 +624,158 @@ class PrescricaoSemanaController extends Controller
         return redirect()
             ->route('prescricoes.semanas.aplicar.form', [$prescricao, $semana])
             ->with('success', 'Atendimento iniciado. Registre a aplicação dos medicamentos.');
+    }
+
+    /**
+     * Inicia em conjunto todas as semanas da prescrição que estão na fila.
+     * Cada semana mantém seu próprio atendimento e suas próprias aplicações.
+     */
+    public function iniciarAtendimentoGrupo(Prescricao $prescricao)
+    {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
+        $semanas = $prescricao->semanas()
+            ->where('status', StatusSemana::FilaAplicacao)
+            ->orderBy('numero')
+            ->get();
+
+        if ($semanas->isEmpty()) {
+            return redirect()->route('enfermagem.index')
+                ->with('error', 'Não há semanas desta prescrição aguardando atendimento.');
+        }
+
+        DB::transaction(function () use ($semanas) {
+            foreach ($semanas as $semana) {
+                $this->semanas->iniciarAtendimento($semana);
+            }
+        });
+
+        return redirect()
+            ->route('prescricoes.enfermagem.aplicar-grupo', $prescricao)
+            ->with('success', $semanas->count().' semana(s) iniciadas para atendimento.');
+    }
+
+    /** Página com um card independente para cada semana em atendimento. */
+    public function formAplicacaoGrupo(Prescricao $prescricao)
+    {
+        if ($prescricao->esta_cancelada) return redirect()->route('prescricoes.show', $prescricao)->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
+        $atendimentos = PrescricaoSemanaAtendimento::query()
+            ->with([
+                'iniciadoPor',
+                'aplicacoes.item',
+                'aplicacoes.entradaItem',
+                'aplicacoes.medicamento',
+                'aplicacoes.user',
+                'aplicacoes.vasilhameAberto',
+                'semana.itens.medicamento',
+                'semana.itens.combo.itens.medicamento',
+                'semana.itens.aplicacoes.medicamento',
+                'semana.itens.aplicacoes.entradaItem',
+                'semana.itens.aplicacoes.vasilhameAberto',
+                'semana.parcelas',
+            ])
+            ->whereNull('finalizado_em')
+            ->where('iniciado_por_user_id', auth()->id())
+            ->whereHas('semana', fn ($query) => $query->where('prescricao_id', $prescricao->id))
+            ->get()
+            ->sortBy(fn ($atendimento) => $atendimento->semana->numero)
+            ->values();
+
+        if ($atendimentos->isEmpty()) {
+            return redirect()->route('enfermagem.index')
+                ->with('error', 'Você não tem semanas desta prescrição em atendimento.');
+        }
+
+        $cards = $atendimentos->map(function ($atendimento) use ($prescricao) {
+            $semana = $atendimento->semana;
+            $medicamentosMiligrama = $this->medicamentosMiligramaDaSemana($semana);
+            $vasilhamesAbertos = VasilhameAberto::emUsoDosMedicamentos(
+                $medicamentosMiligrama->pluck('id')->all(),
+                (int) $prescricao->clinica_id
+            );
+
+            return compact('atendimento', 'semana', 'medicamentosMiligrama', 'vasilhamesAbertos');
+        });
+
+        $prescricao->loadMissing(['paciente', 'clinica', 'anexos.user']);
+
+        return view('prescricoes.semanas.aplicar-grupo', compact('prescricao', 'cards'));
+    }
+
+    /** Salva em uma transação as aplicações de todos os cards enviados. */
+    public function aplicarGrupo(Request $request, Prescricao $prescricao)
+    {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
+        $dados = $request->validate([
+            'semanas' => ['required', 'array', 'min:1'],
+            'semanas.*.atendimento_id' => ['required', 'integer', 'distinct'],
+            'semanas.*.entregue_ao_paciente' => ['nullable', 'boolean'],
+            'semanas.*.observacao' => ['nullable', 'string', 'max:2000'],
+            'semanas.*.itens' => ['required', 'array'],
+            'semanas.*.itens.*.pendente' => ['nullable', 'boolean'],
+            'semanas.*.itens.*.codigo_barras' => ['nullable', 'string', 'max:100'],
+            'semanas.*.itens.*.codigo_barras_2' => ['nullable', 'string', 'max:100'],
+            'semanas.*.itens.*.quantidade_1' => ['nullable'],
+            'semanas.*.itens.*.quantidade_2' => ['nullable'],
+            'semanas.*.itens.*.quantidade' => ['nullable'],
+            'semanas.*.itens.*.aplicado_em' => ['nullable', 'date'],
+            'semanas.*.itens.*.observacao' => ['nullable', 'string', 'max:1000'],
+            'semanas.*.itens.*.componentes' => ['nullable', 'array'],
+            'semanas.*.itens.*.componentes.*.pendente' => ['nullable', 'boolean'],
+            'semanas.*.itens.*.componentes.*.codigo_barras' => ['nullable', 'string', 'max:100'],
+            'semanas.*.itens.*.componentes.*.observacao' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'semanas.required' => 'Informe as semanas que serão aplicadas.',
+            'semanas.*.itens.required' => 'Informe a situação dos medicamentos de cada semana.',
+            'semanas.*.itens.*.aplicado_em.date' => 'Informe uma data/hora de aplicação válida.',
+        ]);
+
+        $atendimentos = PrescricaoSemanaAtendimento::query()
+            ->with('semana')
+            ->whereNull('finalizado_em')
+            ->where('iniciado_por_user_id', auth()->id())
+            ->whereHas('semana', fn ($query) => $query->where('prescricao_id', $prescricao->id))
+            ->get()
+            ->keyBy('prescricao_semana_id');
+
+        $semanasEnviadas = $dados['semanas'];
+
+        if ($atendimentos->isEmpty() || count($semanasEnviadas) !== $atendimentos->count()) {
+            throw ValidationException::withMessages([
+                'semanas' => 'A lista de semanas em atendimento mudou. Atualize a página e tente novamente.',
+            ]);
+        }
+
+        foreach ($atendimentos as $semanaId => $atendimento) {
+            $linha = $semanasEnviadas[$semanaId] ?? null;
+
+            if (! $linha || (int) $linha['atendimento_id'] !== (int) $atendimento->id) {
+                throw ValidationException::withMessages([
+                    'semanas' => 'Uma das semanas não corresponde ao atendimento aberto. Atualize a página.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($atendimentos, $semanasEnviadas) {
+            foreach ($atendimentos as $semanaId => $atendimento) {
+                $linha = $semanasEnviadas[$semanaId];
+
+                $this->semanas->finalizarAtendimento($atendimento, [
+                    'itens' => $linha['itens'],
+                    'observacao' => $linha['observacao'] ?? null,
+                    'entregue_ao_paciente' => $linha['entregue_ao_paciente'] ?? false,
+                ], false);
+            }
+        });
+
+        // Só comunica com a Feegow depois que a transação de todas as semanas
+        // foi confirmada; a integração não deve registrar aplicações revertidas.
+        $feegow = app(FeegowAplicacaoService::class);
+        foreach ($atendimentos as $atendimento) {
+            $feegow->registrar($atendimento->fresh());
+        }
+
+        return redirect()->route('enfermagem.index')
+            ->with('success', 'As aplicações de '.$atendimentos->count().' semana(s) foram registradas.');
     }
 
     /**
@@ -601,6 +802,7 @@ class PrescricaoSemanaController extends Controller
      */
     public function devolverParaAgendada(Prescricao $prescricao, PrescricaoSemana $semana)
     {
+        if ($prescricao->esta_cancelada) return back()->with('error', 'Esta prescrição foi cancelada e não pode mais ser alterada.');
         $this->garantirSemanaDaPrescricao($prescricao, $semana);
 
         $atendimento = $semana->atendimentoAberto;
@@ -637,9 +839,9 @@ class PrescricaoSemanaController extends Controller
      *
      * @return array<int, array<string, mixed>>
      */
-    private function itensParaFormulario(PrescricaoSemana $semana): array
+    private function itensParaFormulario($itens): array
     {
-        return $semana->itens
+        return collect($itens)
             ->map(fn ($item) => [
                 'tipo' => $item->tipo,
                 'medicamento_id' => $item->medicamento_id,
