@@ -1,0 +1,23 @@
+{
+  "resources/css/app.css": {
+    "file": "assets/app-l0sNRNKZ.js",
+    "name": "app",
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-BRb90cA6.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/swagger.js": {
+    "file": "assets/swagger-C76zUBYl.js",
+    "name": "swagger",
+    "src": "resources/js/swagger.js",
+    "isEntry": true,
+    "css": [
+      "assets/swagger-BeJ9mVJo.css"
+    ]
+  }
+}
