@@ -30,6 +30,8 @@ use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
+Route::view('/api/docs', 'api.docs')->name('api.docs');
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes

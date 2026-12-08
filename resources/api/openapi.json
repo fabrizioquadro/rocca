@@ -1,0 +1,774 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rocca Relatórios API",
+    "version": "1.0.0",
+    "description": "API somente leitura dos dez relatórios operacionais do Rocca. Informe as datas no formato YYYY-MM-DD. Quando aplicável, sem datas usa o mês atual. Consulte cada operação para ver seus filtros específicos."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "BearerToken": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Sanctum personal access token"
+      }
+    },
+    "schemas": {
+      "Relatorio": {
+        "type": "object",
+        "properties": {
+          "relatorio": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "filtros": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "resumo": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "colunas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linhas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "totais": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "inicio": {
+        "name": "inicio",
+        "in": "query",
+        "description": "Data inicial inclusiva (YYYY-MM-DD). Padrão: primeiro dia do mês atual.",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "fim": {
+        "name": "fim",
+        "in": "query",
+        "description": "Data final inclusiva (YYYY-MM-DD). Padrão: último dia do mês atual.",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "clinica_id": {
+        "name": "clinica_id",
+        "in": "query",
+        "description": "ID da clínica.",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "medicamento_id": {
+        "name": "medicamento_id",
+        "in": "query",
+        "description": "ID do medicamento.",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "medico": {
+        "name": "medico",
+        "in": "query",
+        "description": "Nome do médico cadastrado na prescrição.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "semana": {
+        "name": "semana",
+        "in": "query",
+        "description": "Número da semana de aplicação.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "tipo": {
+        "name": "tipo",
+        "in": "query",
+        "description": "Tipo de movimentação de estoque.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "vencidas": {
+        "name": "vencidas",
+        "in": "query",
+        "description": "Use true para filtrar somente parcelas vencidas.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "forma_pagamento": {
+        "name": "forma_pagamento",
+        "in": "query",
+        "description": "Código da forma de pagamento.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "tipo_atendimento": {
+        "name": "tipo_atendimento",
+        "in": "query",
+        "description": "Código do tipo de atendimento.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "paciente_id": {
+        "name": "paciente_id",
+        "in": "query",
+        "description": "ID do paciente.",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "paths": {
+    "/relatorios": {
+      "get": {
+        "operationId": "listarRelatorios",
+        "summary": "Lista relatórios disponíveis",
+        "responses": {
+          "200": {
+            "401": {
+              "description": "Token ausente ou inválido"
+            },
+            "description": "Relatórios disponíveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dados": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "titulo": {
+                            "type": "string"
+                          },
+                          "descricao": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/relatorios/{relatorio}": {
+        "get": {
+          "operationId": "consultarRelatorio",
+          "summary": "Consulta dados de um relatório",
+          "parameters": [
+            {
+              "name": "relatorio",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "aplicacoes",
+                  "aplicacoes-por-medicamento",
+                  "vasilhames-abertos",
+                  "baixas-abertos",
+                  "movimentacoes",
+                  "posicao-estoque",
+                  "itens-pendentes",
+                  "contas-receber",
+                  "recebimentos",
+                  "prescricoes"
+                ]
+              }
+            },
+            {
+              "name": "inicio",
+              "in": "query",
+              "description": "Data inicial inclusiva (YYYY-MM-DD)",
+              "schema": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            {
+              "name": "fim",
+              "in": "query",
+              "description": "Data final inclusiva (YYYY-MM-DD)",
+              "schema": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            {
+              "name": "clinica_id",
+              "in": "query",
+              "schema": {
+                "type": "integer"
+              }
+            },
+            {
+              "name": "medicamento_id",
+              "in": "query",
+              "schema": {
+                "type": "integer"
+              }
+            },
+            {
+              "name": "medico",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "semana",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            {
+              "name": "tipo",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "vencidas",
+              "in": "query",
+              "schema": {
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "forma_pagamento",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "tipo_atendimento",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "paciente_id",
+              "in": "query",
+              "schema": {
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Dados do relatório",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Relatorio"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Token ausente ou inválido"
+            },
+            "422": {
+              "description": "Filtros inválidos"
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/aplicacoes": {
+      "get": {
+        "operationId": "relatorio_aplicacoes",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Aplicações",
+        "description": "Aplicações realizadas no período, com paciente, medicamento, lote e responsável. Filtros disponíveis: inicio, fim, clinica_id, medicamento_id, medico, semana.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          },
+          {
+            "$ref": "#/components/parameters/semana"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/aplicacoes-por-medicamento": {
+      "get": {
+        "operationId": "relatorio_aplicacoes_por_medicamento",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Aplicações por medicamento",
+        "description": "Agrupa aplicações por medicamento e informa quantidade, pacientes atendidos e última aplicação. Filtros disponíveis: inicio, fim, clinica_id, medico.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/vasilhames-abertos": {
+      "get": {
+        "operationId": "relatorio_vasilhames_abertos",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Vasilhames abertos",
+        "description": "Frascos em uso e saldo restante em mg. Não utiliza período. Filtros disponíveis: clinica_id, medicamento_id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/baixas-abertos": {
+      "get": {
+        "operationId": "relatorio_baixas_abertos",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Baixas de medicamentos abertos",
+        "description": "Mg descartados dos frascos abertos por motivo e vasilhame. Filtros disponíveis: inicio, fim, clinica_id, medicamento_id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/movimentacoes": {
+      "get": {
+        "operationId": "relatorio_movimentacoes",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Movimentações de estoque",
+        "description": "Entradas, saídas, transferências, baixas, consumo e aberturas no período. Filtros disponíveis: inicio, fim, clinica_id, medicamento_id, tipo.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          },
+          {
+            "$ref": "#/components/parameters/tipo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/posicao-estoque": {
+      "get": {
+        "operationId": "relatorio_posicao_estoque",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Posição de estoque",
+        "description": "Saldo atual por medicamento, clínica, lote e vencimento, incluindo valores. Não utiliza período. Filtros disponíveis: clinica_id, medicamento_id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/itens-pendentes": {
+      "get": {
+        "operationId": "relatorio_itens_pendentes",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Itens pendentes",
+        "description": "Medicamentos das semanas que ainda não foram aplicados, pela data prevista. Filtros disponíveis: inicio, fim, clinica_id, medicamento_id, medico.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medicamento_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/contas-receber": {
+      "get": {
+        "operationId": "relatorio_contas_receber",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Contas a receber",
+        "description": "Parcelas em aberto por vencimento e paciente. Filtros disponíveis: inicio, fim, clinica_id, medico, vencidas.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          },
+          {
+            "$ref": "#/components/parameters/vencidas"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/recebimentos": {
+      "get": {
+        "operationId": "relatorio_recebimentos",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Recebimentos",
+        "description": "Pagamentos recebidos no período por forma de pagamento e usuário. Filtros disponíveis: inicio, fim, clinica_id, medico, forma_pagamento, tipo_atendimento, paciente_id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          },
+          {
+            "$ref": "#/components/parameters/forma_pagamento"
+          },
+          {
+            "$ref": "#/components/parameters/tipo_atendimento"
+          },
+          {
+            "$ref": "#/components/parameters/paciente_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    },
+    "/relatorios/prescricoes": {
+      "get": {
+        "operationId": "relatorio_prescricoes",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Prescrições",
+        "description": "Prescrições cadastradas no período com valores, descontos, adicionais e recebimentos. Filtros disponíveis: inicio, fim, clinica_id, medico.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/inicio"
+          },
+          {
+            "$ref": "#/components/parameters/fim"
+          },
+          {
+            "$ref": "#/components/parameters/clinica_id"
+          },
+          {
+            "$ref": "#/components/parameters/medico"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados tabulares, resumo, filtros aplicados e totais do relatório.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relatorio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido."
+          },
+          "422": {
+            "description": "Data ou filtro inválido."
+          }
+        }
+      }
+    }
+  }
+}
