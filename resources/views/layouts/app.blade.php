@@ -386,14 +386,6 @@
                       </li>
                     </ul>
                   </li>
-                  @if (auth()->user()?->ehAdministrador())
-                    <li class="menu-item">
-                      <a href="{{ route('analise-ia.index') }}" class="menu-link">
-                        <i class="menu-icon tf-icons ri-sparkling-2-line"></i>
-                        <div data-i18n="Análise IA">Análise IA</div>
-                      </a>
-                    </li>
-                  @endif
                 </ul>
               </div>
             </aside>
