@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\RelatorioController;
 use App\Services\RelatorioExportacaoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\ViewErrorBag;
+use Illuminate\Support\Facades\View;
 
 class RelatorioApiController extends Controller
 {
@@ -22,6 +24,10 @@ class RelatorioApiController extends Controller
 
     public function show(Request $request, string $relatorio, RelatorioController $relatorios, RelatorioExportacaoService $exportacao)
     {
+        // As telas Blade compartilham o componente do layout web, que espera
+        // a variável $errors fornecida normalmente pelo middleware de sessão.
+        // Requisições API não iniciam sessão, então fornecemos uma bag vazia.
+        View::share('errors', new ViewErrorBag());
         $html = $relatorios->exibir($request, $relatorio)->render();
         $dados = $exportacao->extrair($html);
 
