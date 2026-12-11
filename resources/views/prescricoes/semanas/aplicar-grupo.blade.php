@@ -212,6 +212,7 @@
                     @endphp
                     <tr data-validacao-codigo
                       data-medicamentos-permitidos="{{ $item->eh_miligrama ? $item->medicamento->idsDoMesmoProduto()->implode(',') : $item->medicamento_id }}"
+                      @if ($item->eh_miligrama) data-necessario="{{ $item->quantidade_cobranca }}" @endif
                       @if ($item->eh_procedimento) data-procedimento="1" @endif
                       @if ($item->eh_miligrama) data-miligrama="1" @endif>
                       <td>
@@ -250,6 +251,7 @@
                                 step="0.001"
                                 class="form-control form-control-sm"
                                 name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][quantidade_1]"
+                              data-quantidade-vasilhame
                                 placeholder="mg do 1º vasilhame (opcional)"
                                 value="{{ old("semanas.{$semana->id}.itens.{$item->id}.quantidade_1") }}" />
                               <input
@@ -266,6 +268,7 @@
                                 step="0.001"
                                 class="form-control form-control-sm"
                                 name="semanas[{{ $semana->id }}][itens][{{ $item->id }}][quantidade_2]"
+                                data-quantidade-vasilhame
                                 placeholder="mg do 2º vasilhame (opcional)"
                                 value="{{ old("semanas.{$semana->id}.itens.{$item->id}.quantidade_2") }}" />
                             @endif
@@ -367,6 +370,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       const linhas = document.querySelectorAll('[data-validacao-codigo]');
+      const dadosPorVasilhame = new Map();
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
 
@@ -394,8 +398,13 @@
         url.searchParams.set('clinica_id', window.aplicacaoClinicaId);
         if (miligrama) url.searchParams.set('medicamento_ids', linha.dataset.medicamentosPermitidos || '');
 
-        const resposta = await fetch(url, { headers: { Accept: 'application/json' } });
-        const dados = await resposta.json();
+        const chave = `${miligrama ? 'mg' : 'un'}:${codigo}:${linha.dataset.medicamentosPermitidos || ''}`;
+        let dados = dadosPorVasilhame.get(chave);
+        if (!dados) {
+          const resposta = await fetch(url, { headers: { Accept: 'application/json' } });
+          dados = await resposta.json();
+          if (dados.ok) dadosPorVasilhame.set(chave, dados);
+        }
         if (linha.dataset.token !== token) return { stale: true };
         if (!dados.ok) return { ok: false, mensagem: dados.mensagem || 'Código não validado.' };
 
@@ -410,6 +419,38 @@
         if (vencimento && vencimento < hoje) return { ok: false, mensagem: `Lote ${dados.lote || '—'} vencido em ${dados.vencimento}.` };
 
         return { ok: true, dados, miligrama };
+      };
+
+      const numero = (valor) => Number(String(valor || '').replace(',', '.')) || 0;
+      const saldoDisponivel = (codigo, linhaAtual, saldoInicial) => {
+        const consumido = new Map();
+        for (const linha of linhas) {
+          if (linha === linhaAtual) break;
+          if (linha.dataset.miligrama !== '1' || linha.querySelector('[data-pendente]')?.checked) continue;
+          const campos = [...linha.querySelectorAll('[data-codigo-barras]')];
+          const codigos = campos.map((campo) => campo.value.trim());
+          const quantidades = [...linha.querySelectorAll('[data-quantidade-vasilhame]')].map((campo) => numero(campo.value));
+          const explicito = [...linha.querySelectorAll('[data-quantidade-vasilhame]')]
+            .some((campo) => campo.value.trim() !== '');
+          if (explicito) {
+            codigos.forEach((codigoLinha, indice) => {
+              if (codigoLinha) consumido.set(codigoLinha, (consumido.get(codigoLinha) || 0) + (quantidades[indice] || 0));
+            });
+          } else {
+            let falta = numero(linha.dataset.necessario);
+            codigos.forEach((codigoLinha, indice) => {
+              if (!codigoLinha || falta <= 0) return;
+              if (indice > 0 && codigos[0] === codigoLinha) return;
+              const chave = `mg:${codigoLinha}:${linha.dataset.medicamentosPermitidos || ''}`;
+              const saldoBase = Number(dadosPorVasilhame.get(chave)?.mg_restantes || 0);
+              const reservado = Math.max(0, saldoBase - (consumido.get(codigoLinha) || 0));
+              const uso = Math.min(falta, reservado);
+              consumido.set(codigoLinha, (consumido.get(codigoLinha) || 0) + uso);
+              falta -= uso;
+            });
+          }
+        }
+        return Math.max(0, saldoInicial - (consumido.get(codigo) || 0));
       };
 
       const validarLinha = async (linha) => {
@@ -443,8 +484,8 @@
             mostrar(linha, erro.mensagem, 'danger');
             return;
           }
-          const detalhes = resultados.map(({ dados, miligrama }) => miligrama
-            ? `Vasilhame aberto · lote ${dados.lote || '—'} · venc. ${dados.vencimento || '—'} · restam ${dados.mg_restantes_formatado || `${dados.mg_restantes || 0} mg`}`
+          const detalhes = resultados.map(({ dados, miligrama }, indice) => miligrama
+            ? `Vasilhame aberto · lote ${dados.lote || '—'} · venc. ${dados.vencimento || '—'} · restam ${numero(saldoDisponivel(preenchidos[indice].value.trim(), linha, Number(dados.mg_restantes || 0))).toLocaleString('pt-BR')} mg`
             : `Lote ${dados.lote || '—'} · venc. ${dados.vencimento || '—'} · saldo ${Number(dados.saldo || 0).toLocaleString('pt-BR')}`);
           mostrar(linha, detalhes.join(' | '), 'success');
         } catch (erro) {
@@ -452,20 +493,45 @@
         }
       };
 
+      const revalidarLinhasSeguintes = (linhaAtual) => {
+        let seguintes = false;
+        linhas.forEach((linha) => {
+          if (linha === linhaAtual) {
+            seguintes = true;
+            return;
+          }
+          if (seguintes && [...linha.querySelectorAll('[data-codigo-barras]')].some((campo) => campo.value.trim())) {
+            validarLinha(linha);
+          }
+        });
+      };
+
       linhas.forEach((linha) => {
         const pendente = linha.querySelector('[data-pendente]');
         const campos = linha.querySelectorAll('[data-codigo-barras]');
+        const quantidades = linha.querySelectorAll('[data-quantidade-vasilhame]');
         if (linha.dataset.procedimento) return;
         campos.forEach((campo) => {
-          campo.addEventListener('change', () => validarLinha(linha));
+          campo.addEventListener('change', () => {
+            validarLinha(linha);
+            revalidarLinhasSeguintes(linha);
+          });
           campo.addEventListener('keydown', (evento) => {
             if (evento.key === 'Enter') {
               evento.preventDefault();
               validarLinha(linha);
+              revalidarLinhasSeguintes(linha);
             }
           });
         });
-        pendente?.addEventListener('change', () => validarLinha(linha));
+        pendente?.addEventListener('change', () => {
+          validarLinha(linha);
+          revalidarLinhasSeguintes(linha);
+        });
+        quantidades.forEach((campo) => campo.addEventListener('input', () => {
+          validarLinha(linha);
+          revalidarLinhasSeguintes(linha);
+        }));
         if (pendente?.checked) validarLinha(linha);
         else if ([...campos].some((campo) => campo.value.trim())) validarLinha(linha);
       });
